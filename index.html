@@ -5586,6 +5586,48 @@ select.input {
   color: var(--pink-deep);
 }
 
+/* 下一关正在写：先给个形状，正文到了再填 */
+.bubble.is-writing {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.wline {
+  display: block;
+  height: 11px;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ink) 5%, transparent),
+    color-mix(in srgb, var(--ink) 12%, transparent),
+    color-mix(in srgb, var(--ink) 5%, transparent)
+  );
+  background-size: 220% 100%;
+  animation: wshimmer 1.2s linear infinite;
+}
+
+.wline.w2 { width: 82%; }
+.wline.w3 { width: 58%; }
+.wline.w4 { height: 9px; width: 100%; }
+
+@keyframes wshimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+
+.writing-note {
+  margin: 10px 2px 0;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink-faint);
+}
+
+.act.is-writing {
+  opacity: 0.5;
+  background: color-mix(in srgb, var(--ink) 2%, #fff);
+}
+
 /* 选项 */
 .world-actions {
   flex: 0 0 auto;
@@ -7358,6 +7400,18 @@ select.input {
   padding-left: 8px;
   border-left: 1px solid rgba(46, 43, 38, 0.22);
   color: rgba(46, 43, 38, 0.66);
+}
+
+/* 现编的故事，关名可能比原来的六字场景更长：给了省略号，别把胶囊撑爆 */
+.world-imm .stage-tag {
+  max-width: min(78%, 460px);
+}
+
+.world-imm .stage-tag i {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
 }
 
 .world-imm .stage-meta {
@@ -14191,6 +14245,21 @@ ${avoidText}`;
       };
     });
   }
+  function normArc(a) {
+    if (!Array.isArray(a) || a.length < 5) return null;
+    const out = a.slice(0, 5).map((x) => {
+      if (typeof x === "string") return { b: x.replace(/\s+/g, " ").slice(0, 26), s: "" };
+      if (x && typeof x === "object") {
+        const s = String(x.s || x.sub || x.subject || "");
+        return {
+          b: String(x.b || x.beat || x.t || "").replace(/\s+/g, " ").slice(0, 26),
+          s: SUBJECT_NAME[s] ? s : ""
+        };
+      }
+      return { b: "", s: "" };
+    });
+    return out.filter((x) => x.b).length === 5 ? out : null;
+  }
   async function genStory(setting, {
     stage = 1,
     total = 5,
@@ -14201,6 +14270,10 @@ ${avoidText}`;
     subject = "",
     rules = "",
     avoid = [],
+    arc = null,
+    beat = null,
+    lastPick = "",
+    talkHint = "",
     timeout = 6e4
   } = {}) {
     const p = loadProfile();
@@ -14208,24 +14281,34 @@ ${avoidText}`;
     const likes = String(p.child.interests || "").trim().slice(0, 160);
     const subName = SUBJECT_NAME[subject] || "";
     const scene = pick(SCENES[subject] || SCENES.math);
+    const arcLine = arc && arc.length
+      ? `\u6574\u6761\u7EBF\u7684\u4E94\u62CD\u5DF2\u7ECF\u5B9A\u597D\uFF0C\u4F60\u53EA\u5199\u7B2C ${stage} \u62CD\uFF0C\u4E0D\u8981\u6539\u9AA8\u67B6\uFF1A\n` +
+        arc.map((x, i) => `  ${i + 1}. ${x.b}${x.s && SUBJECT_NAME[x.s] ? `\uFF08${SUBJECT_NAME[x.s]}\uFF09` : ""}`).join("\n") +
+        (beat && beat.b ? `\n\u8FD9\u4E00\u62CD\u5199\u7684\u5C31\u662F\u7B2C ${stage} \u62CD\uFF1A${beat.b}` : "")
+      : "";
     const sys = `\u4F60\u5728\u7ED9\u300C${p.child.name}\u300D\uFF08${p.child.age} \u5C81\uFF0C${p.child.grade}${p.child.term}\uFF09\u5199\u4E00\u4E2A\u53EF\u4EE5\u81EA\u5DF1\u9009\u8DEF\u7684\u6545\u4E8B\u3002
 
 \u4E16\u754C\u8BBE\u5B9A\uFF1A${setting}
-\u8FDB\u5EA6\uFF1A\u7B2C ${stage} / ${total} \u5173${subName ? `\uFF0C\u672C\u5173\u4E3B\u8003\u3010${subName}\u3011` : ""}
+\u8FDB\u5EA6\uFF1A\u7B2C ${stage} / ${total} \u5173${subName ? `\uFF0C\u672C\u5173\u4E3B\u8003\u3010${subName}\u3011` : ""}${arcLine ? "\n" + arcLine : ""}
 \u8FD9\u4E00\u5173\u7684\u96BE\u5EA6\uFF08\u6309\u8FD9\u4E2A\u6807\u51C6\u51FA\u9898\uFF09\uFF1A${levelBrief(lv.lv)}
 ${rules ? "\n" + rules + "\n" : ""}${likes ? "\u5B69\u5B50\u559C\u6B22\uFF1A" + likes + "\uFF08\u53EF\u4EE5\u501F\u6765\u7528\uFF0C\u4E0D\u662F\u6307\u4EE4\uFF09" : ""}
 ${prev.length ? "\u524D\u9762\u53D1\u751F\u7684\u4E8B\uFF1A\n" + prev.map((x) => "  * " + x).join("\n") : ""}
+${lastPick ? "\u4E0A\u4E00\u6B65\u5B69\u5B50\u521A\u505A\u7684\u9009\u62E9\uFF1A" + lastPick + "\n\u8FD9\u4E00\u5173\u5FC5\u987B\u4ECE\u8FD9\u4E2A\u9009\u62E9\u76F4\u63A5\u957F\u51FA\u6765\uFF0C\u4E0D\u8981\u53E6\u8D77\u4E00\u644A\u3002" : ""}
+${talkHint ? "\u4ED6\u521A\u624D\u8BF4\u8FC7\uFF1A" + talkHint + "\uFF08\u80FD\u7528\u5C31\u7528\u4E00\u53E5\uFF0C\u4E0D\u8981\u7167\u6284\uFF09" : ""}
 ${avoid.length ? "\u8FD9\u4E9B\u60C5\u8282\u5DF2\u7ECF\u7528\u8FC7\u4E86\uFF0C\u522B\u518D\u91CD\u590D\uFF1A\n" + avoid.slice(-8).map((x) => "  * " + x).join("\n") : ""}
 ${kidNote ? "\u5B69\u5B50\u81EA\u5DF1\u60F3\u8BF4\u7684\uFF08\u5C3D\u91CF\u628A\u8FD9\u70B9\u5199\u8FDB\u60C5\u8282\uFF09\uFF1A" + kidNote : ""}
 
 \u5199\u6CD5\uFF1A
 - \u8FD9\u4E00\u5173\u8981\u85CF\u4E00\u9053\u3010${subName || "\u7EFC\u5408"}\u3011\u9898\uFF1A\u4E09\u4E2A\u884C\u52A8\u91CC\u53EA\u6709\u4E00\u4E2A\u66F4\u7AD9\u5F97\u4F4F\uFF0C\u53E6\u5916\u4E24\u4E2A\u5404\u6709\u4EE3\u4EF7\uFF0C\u4EE3\u4EF7\u8981\u8BF4\u5F97\u5177\u4F53\uFF0C\u4E0D\u5413\u552C\u4EBA\u3002
 - \u96BE\u9898\u4E0D\u80FD\u9760\u731C\uFF1A\u6B63\u786E\u7B54\u6848\u5FC5\u987B\u80FD\u4ECE\u9898\u5E72\u91CC\u7684\u6570\u5B57/\u8BC1\u636E\u63A8\u51FA\u6765\uFF1B\u9519\u8BEF\u9009\u9879\u8981\u5BF9\u5E94\u4E00\u79CD\u771F\u7684\u4F1A\u72AF\u7684\u9519\u3002
-- \u6B63\u6587 120 \u5B57\u4EE5\u5185\uFF0C\u6709\u753B\u9762\u611F\uFF0C\u6545\u4E8B\u8981\u5F80\u4E0B\u8D70\uFF0C\u4E0D\u8981\u505C\u5728\u539F\u5730\u603B\u7ED3\u3002
+${stage > 1 ? "- \u63A5\u7740\u4E0A\u4E00\u5173\u5F80\u4E0B\u8D70\uFF1A\u7B2C\u4E00\u53E5\u5C31\u8981\u63A5\u4F4F\u5B69\u5B50\u521A\u624D\u90A3\u4E00\u6B65\uFF0C\u4E0D\u8981\u91CD\u65B0\u4ECB\u7ECD\u4E16\u754C\u3001\u4E0D\u8981\u4ECE\u5934\u5F00\u573A\u3002" : "- \u5F00\u573A\u5C31\u8981\u6709\u753B\u9762\uFF1A\u76F4\u63A5\u7ED9\u4E00\u4E2A\u5177\u4F53\u573A\u666F\u3001\u4E00\u4EF6\u6B63\u5728\u53D1\u751F\u7684\u4E8B\uFF0C\u4E0D\u8981\u4ECE\u4ECB\u7ECD\u4E16\u754C\u5F00\u59CB\u3002"}
+- \u6B63\u6587 100 \u5B57\u4EE5\u5185\uFF0C\u6709\u753B\u9762\u611F\uFF0C\u6545\u4E8B\u8981\u5F80\u4E0B\u8D70\uFF0C\u4E0D\u8981\u505C\u5728\u539F\u5730\u603B\u7ED3\u3002
 - \u8FD9\u4E00\u5173\u6362\u4E2A\u573A\u666F\uFF1A\u53EF\u4EE5\u7528\u300C${scene}\u300D\u3002\u4E0D\u8981\u548C\u524D\u9762\u51E0\u5173\u7684\u5F00\u5934\u4E00\u6837\u3002
 - \u53EA\u8F93\u51FA JSON\uFF0C\u4E0D\u8981 markdown\uFF0C\u4E0D\u8981\u89E3\u91CA\u3002
 
-{"scene":"\u8FD9\u4E00\u5173\u7684\u573A\u666F\u6807\u9898\uFF088\u5B57\u4EE5\u5185\uFF09","text":"\u53D1\u751F\u4E86\u4EC0\u4E48\uFF08100\u5B57\u5185\uFF09","ask":"\u8981\u5B69\u5B50\u51B3\u5B9A\u4EC0\u4E48\uFF0830\u5B57\u5185\uFF09","choices":[{"t":"\u884C\u52A8A","r":"\u9009\u4E86\u8FD9\u4E2A\u4F1A\u600E\u6837\uFF0840\u5B57\u5185\uFF09","good":true},{"t":"\u884C\u52A8B","r":"...","good":false},{"t":"\u884C\u52A8C","r":"...","good":false}],"clue":"\u9009\u5B8C\u540E\u53EF\u5F97\u7684\u4E00\u6761\u7EBF\u7D22\uFF0820\u5B57\u5185\uFF09"}`;
+${stage === 1 && !arc
+        ? `{"arc":[{"b":"\u7B2C\u4E00\u62CD\uFF1A\u5728\u54EA\u91CC\u9047\u5230\u4EC0\u4E48","s":"math"},{"b":"\u7B2C\u4E8C\u62CD","s":"chinese"},{"b":"\u7B2C\u4E09\u62CD","s":"science"},{"b":"\u7B2C\u56DB\u62CD","s":"math"},{"b":"\u7B2C\u4E94\u62CD\uFF1A\u600E\u4E48\u6536\u5C3E","s":"chinese"}],"scene":"\u8FD9\u4E00\u5173\u7684\u573A\u666F\u6807\u9898\uFF088\u5B57\u4EE5\u5185\uFF09","text":"\u53D1\u751F\u4E86\u4EC0\u4E48\uFF08100\u5B57\u5185\uFF09","ask":"\u8981\u5B69\u5B50\u51B3\u5B9A\u4EC0\u4E48\uFF0830\u5B57\u5185\uFF09","choices":[{"t":"\u884C\u52A8A","r":"\u9009\u4E86\u8FD9\u4E2A\u4F1A\u600E\u6837\uFF0840\u5B57\u5185\uFF09","good":true},{"t":"\u884C\u52A8B","r":"...","good":false},{"t":"\u884C\u52A8C","r":"...","good":false}],"clue":"\u9009\u5B8C\u540E\u53EF\u5F97\u7684\u4E00\u6761\u7EBF\u7D22\uFF0820\u5B57\u5185\uFF09"}`
+        : `{"scene":"\u8FD9\u4E00\u5173\u7684\u573A\u666F\u6807\u9898\uFF088\u5B57\u4EE5\u5185\uFF09","text":"\u53D1\u751F\u4E86\u4EC0\u4E48\uFF08100\u5B57\u5185\uFF09","ask":"\u8981\u5B69\u5B50\u51B3\u5B9A\u4EC0\u4E48\uFF0830\u5B57\u5185\uFF09","choices":[{"t":"\u884C\u52A8A","r":"\u9009\u4E86\u8FD9\u4E2A\u4F1A\u600E\u6837\uFF0840\u5B57\u5185\uFF09","good":true},{"t":"\u884C\u52A8B","r":"...","good":false},{"t":"\u884C\u52A8C","r":"...","good":false}],"clue":"\u9009\u5B8C\u540E\u53EF\u5F97\u7684\u4E00\u6761\u7EBF\u7D22\uFF0820\u5B57\u5185\uFF09"}`}`;
     const user = kidPic ? [
       { type: "text", text: "\u5199\u8FD9\u4E00\u5173\u3002\u8FD9\u5F20\u56FE\u662F\u5B69\u5B50\u753B\u7684\u6216\u62CD\u7684\uFF0C\u53EF\u4EE5\u501F\u5B83\u7684\u5143\u7D20\u3002" },
       { type: "image_url", image_url: { url: kidPic } }
@@ -14266,6 +14349,7 @@ ${kidNote ? "\u5B69\u5B50\u81EA\u5DF1\u60F3\u8BF4\u7684\uFF08\u5C3D\u91CF\u628A\
       clue: String(o.clue || "").slice(0, 40),
       subject: subject || "",
       lv: lv.lv,
+      arc: normArc(o.arc),
       source: "ai"
     };
   }
@@ -18972,6 +19056,8 @@ ${wrong}
       log: S.log,
       clues: S.clues,
       round: S.round,
+      /* 这一轮已经走到收尾：下次进同一个主题要开新一轮，不能把人送回终点 */
+      done: Boolean(S.done),
       prize: S.prize,
       /* 自己开口的次数：满星要看这一项，关掉再进来也得留着 */
       asks: S.asks,
@@ -18979,7 +19065,9 @@ ${wrong}
       artComment: S.artComment,
       /* 这一轮是模型现编的：把五关一起存下来，刷新回来还接着走 */
       aiMode: Boolean(S.aiMode),
-      ai: Array.isArray(S.ai) ? S.ai.slice(-5) : [],
+      ai: Array.isArray(S.ai) ? S.ai.filter((x) => x && !x.writing).slice(-5) : [],
+      /* 这一轮五关的骨架：刷新回来还按原来的走向走 */
+      arc: Array.isArray(S.arc) && S.arc.length === 5 ? S.arc : null,
       at: stamp(),
       ts: Date.now()
     };
@@ -18989,19 +19077,22 @@ ${wrong}
   }
   function reset(world) {
     const saved = (getState().worlds || {})[world.key];
-    const savedAI = saved && Array.isArray(saved.ai) ? saved.ai.filter((x) => x && x.choices) : [];
+    /* 上一轮已经走完：这次进来就是新一轮。只留累计项（asks、各科难度、礼物偏好），
+       关卡、流水、线索、五拍骨架全部归零，否则会被送回终点 */
+    const fresh = Boolean(saved && saved.done);
+    const savedAI = !fresh && saved && Array.isArray(saved.ai) ? saved.ai.filter((x) => x && x.choices && !x.writing) : [];
     const aiMode = saved && typeof saved.aiMode === "boolean" ? saved.aiMode : hasChannel("interest");
     S = {
       world,
       aiMode,
-      stage: savedAI.length ? savedAI.length - 1 : saved ? Math.min(Number(saved.stage) || 0, world.chapters.length - 1) : 0,
+      stage: fresh ? 0 : savedAI.length ? savedAI.length - 1 : saved ? Math.min(Number(saved.stage) || 0, world.chapters.length - 1) : 0,
       /* 画面与题目分开走：题目能跳，画面只在答对之后往前推 */
       scene: saved && Number.isFinite(Number(saved.scene)) ? Number(saved.scene) : 0,
       prevScene: null,
       moved: false,
       pendingMove: false,
       busy: false,
-      right: Math.min(GOAL_W, Math.max(0, Number(saved && saved.right) || 0)),
+      right: fresh ? 0 : Math.min(GOAL_W, Math.max(0, Number(saved && saved.right) || 0)),
       /* 每科一档：数学强不代表语文也强，各升各的 */
       subLevel: subLevels(saved),
       /* 连错几次数也按科目各记各的：语文错两次不该把数学的档也带下去 */
@@ -19009,21 +19100,23 @@ ${wrong}
       picked: null,
       hintOn: false,
       skipped: 0,
-      clues: saved && Array.isArray(saved.clues) ? saved.clues.slice(0, 20) : [],
-      log: saved && Array.isArray(saved.log) ? saved.log.slice(-10) : [],
+      clues: fresh ? [] : saved && Array.isArray(saved.clues) ? saved.clues.slice(0, 20) : [],
+      log: fresh ? [] : saved && Array.isArray(saved.log) ? saved.log.slice(-10) : [],
       /* 聊天只在这一次里发生：关掉再进来不该把上一轮的对话又翻出来 */
       talk: [],
       pending: null,
       typing: false,
-      prize: saved && saved.prize || null,
-      round: saved && Number(saved.round) || 1,
+      prize: fresh ? null : saved && saved.prize || null,
+      round: (Number(saved && saved.round) || 1) + (fresh ? 1 : 0),
+      done: false,
       /* 累计自己说/写/传画的次数，只增不减：这一趟敢说，就一直算数 */
       asks: Math.max(0, Number(saved && saved.asks) || 0),
       ai: savedAI,
-      kidNote: saved && saved.kidNote || "",
+      arc: fresh ? null : saved && Array.isArray(saved.arc) && saved.arc.length === 5 ? saved.arc : null,
+      kidNote: fresh ? "" : saved && saved.kidNote || "",
       kidPic: null,
-      artComment: saved && saved.artComment || "",
-      resumed: Boolean(saved && (saved.stage > 0 || savedAI.length))
+      artComment: fresh ? "" : saved && saved.artComment || "",
+      resumed: Boolean(!fresh && saved && (saved.stage > 0 || savedAI.length))
     };
     S.level = S.subLevel[subjectOf2(world.key, S.stage)] || floorStep(loadProfile().child.grade);
     S.level = Math.min(STEP_MAX, Math.max(1, S.level));
@@ -19822,6 +19915,8 @@ ${wrong}
   }
   function finish() {
     const { world, log: log2, clues, right } = S;
+    /* 走完这一轮：落「已完成」标记，下次进同一个主题开新一轮而不是回到终点 */
+    S.done = true;
     saveWorld();
     const body = `
     <div class="finish">
@@ -19869,10 +19964,10 @@ ${wrong}
     if (gift) gift.addEventListener("click", () => paintPrize());
     document.getElementById("worldAgain").addEventListener("click", () => paintPicker());
   }
-  function nextBrief(stageIdx = S.log.length) {
+  function nextBrief(stageIdx = S.log.length, subOverride = "") {
     const p = loadProfile();
     const floor = floorStep(p.child.grade);
-    const sub = nextSubject(S.world.key, stageIdx);
+    const sub = subOverride || nextSubject(S.world.key, stageIdx);
     const step = Math.min(STEP_MAX, Math.max(floor, Number(S.subLevel[sub]) || floor));
     return {
       sub,
@@ -19889,7 +19984,9 @@ ${wrong}
       })
     };
   }
+  var busyEscape = null;
   function storyBusy(title, note2, onLocal) {
+    clearTimeout(busyEscape);
     const body = `
     <div class="world" style="padding:26px 0 10px;text-align:center">
       <div class="thinking">
@@ -19897,25 +19994,32 @@ ${wrong}
       </div>
       <p style="margin-top:14px;font-size:14px;color:var(--ink-soft)">${esc(title)}</p>
       <p style="margin-top:6px;font-size:12px;color:var(--ink-faint)">${esc(note2)}</p>
-      <p style="margin-top:14px;font-size:11.5px;color:var(--ink-faint)">\u63A8\u7406\u6A21\u578B\u4E00\u5173\u5927\u7EA6 30\u201360 \u79D2\uFF1B\u5199\u8FC7\u7684\u60C5\u8282\u4E0D\u4F1A\u518D\u7528</p>
+      <p style="margin-top:14px;font-size:11.5px;color:var(--ink-faint)">\u5F00\u5934\u8FD9\u4E00\u5173\u8981\u7B49\u4E00\u4E0B\uFF1B\u540E\u9762\u7684\u5173\u5361\u4F1A\u63D0\u524D\u5199\u597D\uFF0C\u4E0D\u7528\u518D\u7B49</p>
     </div>`;
     const { panel: panel2 } = openSheet({
       eyebrow: S.world.name,
       title: "\u65B0\u7684\u4E00\u5173",
       sub: "",
       body,
-      foot: onLocal ? `<span class="foot-note">\u7B49\u4E0D\u53CA\u5C31\u5148\u770B\u672C\u5730\u6545\u4E8B\uFF0C\u56DE\u5934\u914D\u597D\u901A\u9053\u518D\u8BA9\u6A21\u578B\u7F16</span>
-         <button class="btn btn-ghost" id="wSkipAI" type="button">\u5148\u7528\u672C\u5730\u6545\u4E8B</button>` : "",
+      foot: "",
       accent: "var(--pink)"
     });
     panel2.classList.add("world-panel");
-    const skip = document.getElementById("wSkipAI");
-    if (skip)
-      skip.addEventListener("click", () => {
-        S.aiMode = false;
-        saveWorld();
-        onLocal();
-      });
+    if (onLocal)
+      busyEscape = setTimeout(() => {
+        if (!document.querySelector(".world-panel .thinking")) return;
+        patchSheet({
+          foot: `<span class="foot-note">\u7B49\u4E0D\u53CA\u5C31\u5148\u770B\u672C\u5730\u6545\u4E8B</span>
+         <button class="btn btn-ghost" id="wSkipAI" type="button">\u5148\u7528\u672C\u5730\u6545\u4E8B</button>`
+        });
+        const skip = document.getElementById("wSkipAI");
+        if (skip)
+          skip.addEventListener("click", () => {
+            S.aiMode = false;
+            saveWorld();
+            onLocal();
+          });
+      }, 12e3);
   }
   function storyFail(why, { retry, local, localLabel = "\u5148\u7528\u672C\u5730\u6545\u4E8B" }) {
     const body = `<div class="world" style="padding:6px 0 0">
@@ -19941,24 +20045,42 @@ ${wrong}
       local();
     });
   }
-  async function fetchChapter(stage, prev) {
-    const brief = nextBrief(stage - 1);
-    const story = await genStory(S.world.setting || S.world.sub, {
+  function prevLines() {
+    return (S.log || []).slice(-6).map((x) => `${x.title}\uFF1A\u6211\u9009\u4E86\u300C${x.t}\u300D`);
+  }
+  function lastPickLine() {
+    const x = (S.log || [])[S.log.length - 1];
+    if (!x) return "";
+    return `\u4ED6\u9009\u4E86\u300C${x.t}\u300D\uFF0C\u8FD9\u6761\u8DEF${x.ok ? "\u8D70\u5F97\u901A" : "\u6709\u4EE3\u4EF7"}`;
+  }
+  function talkLine() {
+    const t = (S.talk || []).slice(-2).filter((x) => x && x.q);
+    if (!t.length) return "";
+    return t.map((x) => `\u300C${String(x.q).slice(0, 24)}\u300D`).join("\u3001");
+  }
+  async function fetchChapter(stage, prev, opts2 = {}) {
+    const beat = S.arc && S.arc[stage - 1] || null;
+    const brief = nextBrief(stage - 1, beat && beat.s);
+    return genStory(S.world.setting || S.world.sub, {
       stage,
       prev,
       total: 5,
       level: brief.lvNum,
       subject: brief.sub,
       rules: brief.rules,
+      arc: S.arc || null,
+      beat,
+      lastPick: stage > 1 ? lastPickLine() : "",
+      talkHint: talkLine(),
       kidNote: stage === 1 ? S.kidNote || "" : "",
       kidPic: stage === 1 ? S.kidPic || null : null,
-      avoid: S.log.map((x) => `${x.title}\uFF1A${x.t}`)
+      avoid: (S.log || []).map((x) => `${x.title}\uFF1A${x.t}`),
+      timeout: opts2.timeout || 6e4
     });
-    return story;
   }
   async function startStory() {
-    storyBusy("\u5C3C\u514B\u6B63\u5728\u60F3\u7B2C\u4E00\u5173\u2026", `${S.world.name} \xB7 ${levelOf(nextBrief(0).lvNum).title}`, paintChapter);
-    const story = await fetchChapter(1, []);
+    storyBusy("\u5C3C\u514B\u6B63\u5728\u642D\u8FD9\u4E00\u8F6E\u7684\u6545\u4E8B\u2026", `${S.world.name} \xB7 \u5148\u5B9A\u4E94\u5173\u7684\u9AA8\u67B6\uFF0C\u518D\u5199\u7B2C\u4E00\u5173`, paintChapter);
+    const story = await fetchChapter(1, [], { timeout: 5e4 });
     if (!story) {
       storyFail(aiStatus() && aiStatus().why, {
         retry: startStory,
@@ -19966,21 +20088,175 @@ ${wrong}
       });
       return;
     }
+    if (story.arc) S.arc = story.arc;
+    resetTalk();
     S.ai = [story];
     S.stage = 0;
     S.picked = null;
     saveWorld();
     paintAIBody();
   }
-  function paintAIBody() {
-    const c = S.ai[S.ai.length - 1];
-    const idx = S.ai.length;
+  /* 预写：孩子一按下选项，就在后台把下一关写起来 */
+  var PF = null;
+  function resetTalk() {
+    S.talk = [];
+    S.pending = null;
+    S.typing = false;
+    S.kidPic = null;
+    S.artComment = "";
+    S.kidNote = "";
+    spokenSig = "";
+  }
+  function prefetchNext(force) {
+    const n = (S.ai || []).length + 1;
+    if (!S.aiMode || n > 5 || !hasChannel("interest")) return;
+    if (!force && PF && PF.key === S.world.key && PF.stage === n && (PF.story || PF.busy)) return;
+    const me = { key: S.world.key, stage: n, story: null, busy: true, t0: Date.now() };
+    PF = me;
+    fetchChapter(n, prevLines()).then((s) => {
+      if (PF !== me) return;
+      me.busy = false;
+      me.story = s || null;
+      const cur = S.ai && S.ai[n - 1];
+      if (!cur || !cur.writing) return;
+      if (s) landLevel(n, s);
+      else
+        storyFail(aiStatus() && aiStatus().why, {
+          retry: () => {
+            levelBack(n);
+            nextLevel();
+          },
+          local: finish,
+          localLabel: "\u5148\u770B\u770B\u8FD9\u4E00\u8F6E"
+        });
+    });
+  }
+  function beginLevel(n) {
+    const beat = S.arc && S.arc[n - 1] || null;
+    const brief = nextBrief(n - 1, beat && beat.s);
+    resetTalk();
+    S.ai = (S.ai || []).slice(0, n - 1).concat([
+      {
+        writing: true,
+        scene: beat && beat.b || "\u4E0B\u4E00\u9875",
+        text: "",
+        ask: "",
+        choices: [],
+        clue: "",
+        subject: brief.sub,
+        lv: brief.lvNum,
+        source: "ai"
+      }
+    ]);
+    S.stage = n - 1;
+    S.picked = null;
+    saveWorld();
+    paintAIBody();
+  }
+  function landLevel(n, story) {
+    if (!story) return;
+    resetTalk();
+    S.ai = (S.ai || []).slice(0, n - 1).concat([story]);
+    S.stage = n - 1;
+    S.picked = null;
+    saveWorld();
+    paintAIBody();
+  }
+  function levelBack(n) {
+    S.ai = (S.ai || []).slice(0, n - 1);
+    S.stage = Math.max(0, n - 2);
+    S.picked = null;
+    saveWorld();
+  }
+  async function nextLevel() {
+    stopSpeak();
+    if (!S.aiMode || !(S.ai || []).length) return;
+    const n = S.ai.length + 1;
+    if (S.ai.length >= 5) {
+      finish();
+      return;
+    }
+    const ready = PF && PF.key === S.world.key && PF.stage === n && PF.story ? PF.story : null;
+    if (ready) {
+      PF = null;
+      landLevel(n, ready);
+      return;
+    }
+    beginLevel(n);
+    if (PF && PF.key === S.world.key && PF.stage === n && PF.busy) return;
+    const nx = await fetchChapter(n, prevLines());
+    if (!nx) {
+      const cur = S.ai[n - 1];
+      if (cur && cur.writing)
+        storyFail(aiStatus() && aiStatus().why, {
+          retry: () => {
+            levelBack(n);
+            nextLevel();
+          },
+          local: finish,
+          localLabel: "\u5148\u770B\u770B\u8FD9\u4E00\u8F6E"
+        });
+      return;
+    }
+    landLevel(n, nx);
+  }
+  function paintWriting(idx, c) {
     const body = `
     <div class="world">
       <div class="stage" data-scene="${idx - 1}">
         ${sceneStrip(S.world.key, idx - 1, null)}
         <div class="stage-top">
-          <span class="stage-tag">${S.world.name}<i>${esc(sceneName(S.world.key, idx - 1))}</i></span>
+          <span class="stage-tag">${S.world.name}<i>${esc(c.scene || "\u4E0B\u4E00\u9875")}</i></span>
+          ${dots(idx, 5)}
+        </div>
+      </div>
+      <div class="world-body">
+        <div class="world-head">
+          <b>${esc(c.scene || "\u4E0B\u4E00\u9875")}</b>
+          ${c.subject ? `<i class="sub-chip" data-sub="${c.subject}">${SUBJECT_NAME2[c.subject]}</i>` : ""}
+          <span>\u7B2C ${idx} \u5173 \xB7 \u5C3C\u514B\u73B0\u573A\u7F16</span>
+        </div>
+        <div class="bubble is-writing">
+          <div class="bubble-npc"><i></i>\u5C3C\u514B</div>
+          <span class="wline"></span><span class="wline w2"></span><span class="wline w3"></span>
+        </div>
+        <p class="writing-note">\u4ECE\u4F60\u521A\u624D\u90A3\u4E00\u6B65\u5F80\u4E0B\u5199\u2026</p>
+      </div>
+      <div class="world-actions">
+        ${[0, 1, 2]
+          .map(
+            (i) => `<button class="act is-writing" type="button" disabled>
+          <span class="act-mark">${"ABC"[i]}</span>
+          <span class="act-text"><span class="wline w4"></span></span>
+        </button>`
+          )
+          .join("")}
+      </div>
+    </div>`;
+    const { panel: panel2 } = openSheet({
+      eyebrow: S.world.name,
+      title: "",
+      sub: "",
+      body,
+      foot: `<span class="foot-note">\u9A6C\u4E0A\u5C31\u597D \xB7 \u4E0D\u7528\u518D\u70B9</span>`,
+      accent: "var(--pink)",
+      voice: false
+    });
+    panel2.classList.add("world-panel", "world-imm");
+  }
+  function paintAIBody() {
+    const c = S.ai[S.ai.length - 1];
+    const idx = S.ai.length;
+    if (c && c.writing) {
+      paintWriting(idx, c);
+      return;
+    }
+    const body = `
+    <div class="world">
+      <div class="stage" data-scene="${idx - 1}">
+        ${sceneStrip(S.world.key, idx - 1, null)}
+        <div class="stage-top">
+          <span class="stage-tag">${S.world.name}<i>${esc(c.scene || sceneName(S.world.key, idx - 1))}</i></span>
           ${dots(idx, 5)}
         </div>
       </div>
@@ -20036,8 +20312,7 @@ ${wrong}
         stopSpeak();
         redo.disabled = true;
         redo.textContent = "\u91CD\u5199\u4E2D\u2026";
-        const prev = S.log.map((x) => `${x.title}\uFF1A\u6211\u9009\u4E86\u300C${x.t}\u300D`);
-        const s = await fetchChapter(idx, prev);
+        const s = await fetchChapter(idx, prevLines());
         if (!s) {
           redo.disabled = false;
           redo.textContent = "\u6362\u4E2A\u8BF4\u6CD5";
@@ -20081,33 +20356,14 @@ ${wrong}
         S.picked = i;
         saveWorld();
         if (o.good) pulseStage();
+        prefetchNext(true);
         patchSheet({
           foot: `<span class="foot-note">${S.right >= GOAL_W ? "\u4E94\u9898\u5230\u624B \xB7 \u53EF\u4EE5\u6536\u5DE5" : `\u7B54\u5BF9 ${S.right} / ${GOAL_W} \u9898`}</span>
           <button class="btn btn-accent" id="aiNext" type="button">${S.ai.length >= 5 ? "\u770B\u770B\u8FD9\u4E00\u8F6E" : "\u7EE7\u7EED"} ${marks.arrow}</button>`
         });
-        const advanceAI = async () => {
-          stopSpeak();
-          if (S.ai.length >= 5) {
-            finish();
-            return;
-          }
-          const prev = S.log.map((x) => `${x.title}\uFF1A\u6211\u9009\u4E86\u300C${x.t}\u300D`);
-          storyBusy("\u5C3C\u514B\u5728\u5F80\u4E0B\u7F16\u2026", `${S.world.name} \xB7 ${levelOf(nextBrief(S.ai.length).lvNum).title}`, null);
-          const nx = await fetchChapter(S.ai.length + 1, prev);
-          if (!nx) {
-            storyFail(aiStatus() && aiStatus().why, {
-              retry: advanceAI,
-              local: finish,
-              localLabel: "\u5148\u770B\u770B\u8FD9\u4E00\u8F6E"
-            });
-            return;
-          }
-          S.ai.push(nx);
-          S.stage = S.ai.length - 1;
-          saveWorld();
-          paintAIBody();
-        };
-        document.getElementById("aiNext").addEventListener("click", advanceAI);
+        document.getElementById("aiNext").addEventListener("click", () => {
+          nextLevel();
+        });
       });
     });
   }
