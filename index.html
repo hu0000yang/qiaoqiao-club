@@ -13369,7 +13369,10 @@ select.input {
     if (NATURAL.test(n)) s += 120;
     if (GOOD_ZH.test(n)) s += 60;
     if (isZh(v)) s += 15;
-    if (v.localService) s += 4;
+    /* 本机语音最稳。联网语音（Google 那几个）在国内常常连不上，
+       表现就是 speak() 不报错、也没有声音，最难查。 */
+    if (v.localService) s += 40;
+    else if (/google/i.test(n)) s -= 90;
     if (LEGACY.test(n)) s -= 45;
     if (/desktop/i.test(n)) s -= 6;
     if (/yaoyao|瑶瑶/i.test(n)) s += 6;
@@ -13398,7 +13401,10 @@ select.input {
       const hit = pool.find((v) => v.name === want);
       if (hit) return hit;
     }
-    return pool.slice().sort((a, b) => score(b) - score(a))[0];
+    /* 用户自己挑过的照用户的来；没挑过就只在本机语音里挑 */
+    const local = pool.filter((v) => v.localService);
+    const base = local.length ? local : pool;
+    return base.slice().sort((a, b) => score(b) - score(a))[0];
   }
   function voiceChoices() {
     return zhVoices().slice().sort((a, b) => score(b) - score(a)).map((v) => ({ name: v.name, lang: v.lang, natural: voiceLooksNatural(v), score: score(v) }));
@@ -13506,6 +13512,45 @@ select.input {
     } catch {
     }
   }
+  var hbTimer = null;
+  var failNoteAt = 0;
+  function startHeartbeat() {
+    clearInterval(hbTimer);
+    /* Chrome 读长段时会在十几秒后自己停住，既不 onend 也不报错。
+       说话期间每 4 秒 resume 一次，是绕这个坑最省事的办法。 */
+    hbTimer = setInterval(() => {
+      if (!synth || !voicing) return;
+      try {
+        synth.resume();
+      } catch {
+      }
+    }, 4000);
+  }
+  function stopHeartbeat() {
+    clearInterval(hbTimer);
+    hbTimer = null;
+  }
+  function ttsNotice() {
+    if (failNoteAt && Date.now() - failNoteAt < 45e3) return;
+    failNoteAt = Date.now();
+    try {
+      window.dispatchEvent(new CustomEvent("qq:ttsfail", { detail: { voice: cachedVoice ? cachedVoice.name : "" } }));
+    } catch {
+    }
+    try {
+      const el2 = document.createElement("div");
+      el2.className = "toast";
+      el2.style.pointerEvents = "none";
+      el2.textContent = "\u6717\u8BFB\u6CA1\u51FA\u58F0\uFF1A\u8FD9\u4E2A\u6D4F\u89C8\u5668\u53EF\u80FD\u53EA\u6709\u8054\u7F51\u8BED\u97F3\u3002\u6362 Edge \u6253\u5F00\uFF0C\u6216\u5728\u7CFB\u7EDF\u91CC\u88C5\u4E00\u4E2A\u4E2D\u6587\u8BED\u97F3\u3002";
+      document.body.appendChild(el2);
+      requestAnimationFrame(() => el2.classList.add("on"));
+      setTimeout(() => {
+        el2.classList.remove("on");
+        setTimeout(() => el2.remove(), 320);
+      }, 5200);
+    } catch {
+    }
+  }
   function stopSpeak() {
     jobs = [];
     clearTimeout(timer);
@@ -13514,11 +13559,11 @@ select.input {
     guardTimer = null;
     current = null;
     voicing = false;
+    stopHeartbeat();
     emit(false);
     if (synth) {
       try {
         synth.cancel();
-        synth.resume();
       } catch {
       }
     }
@@ -13528,6 +13573,7 @@ select.input {
     timer = setTimeout(() => {
       if (!jobs.length) {
         voicing = false;
+        stopHeartbeat();
         emit(false);
         return;
       }
@@ -13543,6 +13589,7 @@ select.input {
       let done = false;
       let started = false;
       let retried = false;
+      let startTimer = null;
       const finish2 = () => {
         if (done) return;
         done = true;
@@ -13558,17 +13605,20 @@ select.input {
         sayNext(110);
       };
       /* Chrome 在 cancel() 之后极短时间里调用 speak() 会静默失败：
-         不抛异常、不触发 onend，看起来就是"点了没反应"。
-         所以这里加一道判断——1.4 秒还没开口，就重来一次。 */
-      let startTimer = null;
+         不抛异常、不触发 onend，看起来就是「点了没反应」。
+         1.5 秒还没开口就重来一次；再不行就把原因说出来，不再闷着。 */
       u.onstart = () => {
         started = true;
         clearTimeout(startTimer);
         clearTimeout(guardTimer);
-        guardTimer = setTimeout(finish2, 1600 + job.text.length * 300);
+        guardTimer = setTimeout(finish2, 2200 + job.text.length * 340);
       };
       u.onend = finish2;
-      u.onerror = finish2;
+      u.onerror = (e) => {
+        const code = e && e.error || "";
+        if (/not-allowed|synthesis-failed|audio-busy|audio-hardware|network/i.test(code)) ttsNotice();
+        finish2();
+      };
       current = u;
       const fire = () => {
         try {
@@ -13580,6 +13630,7 @@ select.input {
         startTimer = setTimeout(() => {
           if (started || done) return;
           if (retried) {
+            ttsNotice();
             finish2();
             return;
           }
@@ -13595,12 +13646,40 @@ select.input {
             } catch {
               finish2();
             }
-          }, 260);
-        }, 1400);
+          }, 300);
+        }, 1500);
       };
       fire();
-      guardTimer = setTimeout(finish2, 2200 + job.text.length * 320);
+      guardTimer = setTimeout(finish2, 2600 + job.text.length * 360);
     }, delay);
+  }
+  function readyVoices(cb) {
+    /* Chrome 第一次 getVoices() 常常是空的，要等 voiceschanged。
+       以前这里直接开口，结果用了个英文默认音，中文听起来就等于没声。 */
+    if (!synth) return cb();
+    let vs = [];
+    try {
+      vs = synth.getVoices() || [];
+    } catch {
+      vs = [];
+    }
+    if (vs.length) return cb();
+    let called = false;
+    const go2 = () => {
+      if (called) return;
+      called = true;
+      try {
+        synth.onvoiceschanged = null;
+      } catch {
+      }
+      cb();
+    };
+    try {
+      synth.onvoiceschanged = go2;
+    } catch {
+      return cb();
+    }
+    setTimeout(go2, 1600);
   }
   function speak(text, { key = "", force = false, onEnd = null, rate = 0 } = {}) {
     if (!ttsSupported()) return false;
@@ -13608,19 +13687,27 @@ select.input {
     const t = clean(text);
     if (!t) return false;
     const now = Date.now();
-    if (key && key === lastKey && now - lastAt < 6e3) return false;
+    /* 同一段话 2.5 秒内不重复念：重绘一次念一遍，比听不到更烦人 */
+    if (key && key === lastKey && now - lastAt < 2500) return false;
     stopSpeak();
     lastKey = key;
     lastAt = now;
-    if (!cachedVoice) cachedVoice = pickVoice();
-    const parts = split(t, voiceLooksNatural(cachedVoice) ? 100 : 62);
-    log.push({ text: t, at: now, key, voice: cachedVoice ? cachedVoice.name : "", parts: parts.length });
-    if (log.length > 80) log.splice(0, log.length - 80);
-    jobs = parts.map((x) => ({ text: x, rate }));
-    if (onEnd) jobs[jobs.length - 1].onEnd = onEnd;
-    voicing = true;
-    emit(true);
-    sayNext(260);
+    const go2 = () => {
+      cachedVoice = pickVoice();
+      /* 一个中文语音都没有：与其让默认的英文音去念中文，不如直接说清楚 */
+      if (!cachedVoice) ttsNotice();
+      const parts = split(t, voiceLooksNatural(cachedVoice) ? 100 : 62);
+      log.push({ text: t, at: now, key, voice: cachedVoice ? cachedVoice.name : "", parts: parts.length });
+      if (log.length > 80) log.splice(0, log.length - 80);
+      jobs = parts.map((x) => ({ text: x, rate }));
+      if (onEnd) jobs[jobs.length - 1].onEnd = onEnd;
+      voicing = true;
+      emit(true);
+      startHeartbeat();
+      sayNext(180);
+    };
+    if (cachedVoice || zhVoices().length) go2();
+    else readyVoices(go2);
     return true;
   }
   function setVoiceOn(on) {
@@ -18307,12 +18394,43 @@ ${wrong}
   // src/js/voice.js
   var SR = typeof window !== "undefined" ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
   var canVoice = () => Boolean(SR);
+  function isFilePage() {
+    return typeof location !== "undefined" && location.protocol === "file:";
+  }
   function voiceWhy() {
-    if (!SR) return "\u8FD9\u53F0\u8BBE\u5907/\u6D4F\u89C8\u5668\u6CA1\u6709\u8BED\u97F3\u8BC6\u522B\uFF0C\u5199\u4E0B\u6765\u4E5F\u4E00\u6837\u3002";
+    if (!SR) return "\u8FD9\u4E2A\u6D4F\u89C8\u5668\u6CA1\u6709\u8BED\u97F3\u8BC6\u522B\uFF0C\u5199\u4E0B\u6765\u4E5F\u4E00\u6837\u3002";
+    if (isFilePage()) {
+      return "Chrome \u5728\u300C\u672C\u5730\u6587\u4EF6\u300D\u91CC\u4F1A\u6321\u4F4F\u9EA6\u514B\u98CE\u3002\u7528 https \u7F51\u5740\u6253\u5F00\u624D\u6709\u8BED\u97F3\u8F93\u5165\uFF0C\u6216\u8005\u76F4\u63A5\u6253\u5B57\u2014\u2014\u6717\u8BFB\u4E0D\u53D7\u5F71\u54CD\u3002";
+    }
     if (typeof window !== "undefined" && window.isSecureContext === false) {
-      return "\u8BED\u97F3\u8BC6\u522B\u8981\u6C42\u9875\u9762\u662F https \u6216 localhost\uFF1B\u76F4\u63A5\u53CC\u51FB\u6587\u4EF6\u6253\u5F00\uFF08file://\uFF09\u65F6\u6D4F\u89C8\u5668\u4F1A\u7981\u7528\u9EA5\u514B\u98CE\u3002\u53EF\u4EE5\u5148\u5199\u4E0B\u6765\uFF0C\u6216\u7528\u672C\u5730\u670D\u52A1\u5668\u6253\u5F00\u3002";
+      return "\u8BED\u97F3\u8BC6\u522B\u8981 https \u6216 localhost \u624D\u80FD\u7528\u9EA6\u514B\u98CE\uFF0C\u5148\u5199\u4E0B\u6765\u4E5F\u4E00\u6837\u3002";
     }
     return "";
+  }
+  /* 浏览器给的是错误码，孩子和家长看不懂。这里把每个码翻成一句能照做的话。 */
+  function voiceErrorText(code) {
+    if (code === "denied") {
+      if (isFilePage()) {
+        return "Chrome \u4E0D\u7ED9\u672C\u5730\u6587\u4EF6\u5F00\u9EA6\u514B\u98CE\uFF1A\u7528 https \u7F51\u5740\u6253\u5F00\uFF0C\u6216\u8005\u76F4\u63A5\u6253\u5B57\u3002";
+      }
+      return "\u9EA6\u514B\u98CE\u88AB\u6321\u4F4F\u4E86\uFF1A\u70B9\u5730\u5740\u680F\u5DE6\u8FB9\u7684\u5C0F\u9501 \u2192 \u9EA6\u514B\u98CE \u2192 \u5141\u8BB8\uFF0C\u518D\u70B9\u4E00\u6B21\u8BDD\u7B52\u3002";
+    }
+    if (code === "network") {
+      return "\u8BED\u97F3\u8BC6\u522B\u8981\u8FDE Chrome \u7684\u8BC6\u522B\u670D\u52A1\uFF0C\u73B0\u5728\u8FDE\u4E0D\u4E0A\uFF08\u56FD\u5185\u5E38\u89C1\uFF09\u3002\u6362 Edge \u6253\u5F00\u8BD5\u8BD5\uFF0C\u6216\u8005\u76F4\u63A5\u6253\u5B57\u3002";
+    }
+    if (code === "no-mic") return "\u6CA1\u627E\u5230\u9EA6\u514B\u98CE\uFF0C\u770B\u4E00\u4E0B\u8BBE\u5907\u63A5\u6CA1\u63A5\u597D\u3002";
+    if (code === "no-speech") return "\u6CA1\u542C\u5230\u58F0\u97F3\uFF0C\u51D1\u8FD1\u4E00\u70B9\u518D\u8BF4\u4E00\u6B21\u3002";
+    if (code === "aborted") return "\u521A\u624D\u88AB\u4E2D\u65AD\u4E86\uFF0C\u518D\u70B9\u4E00\u6B21\u8BDD\u7B52\u3002";
+    return "\u8FD9\u6B21\u6CA1\u542C\u6E05\uFF0C\u518D\u8BF4\u4E00\u6B21\uFF0C\u6216\u8005\u76F4\u63A5\u6253\u5B57\u3002";
+  }
+  async function micState() {
+    try {
+      if (!navigator.permissions || !navigator.permissions.query) return "unknown";
+      const st = await navigator.permissions.query({ name: "microphone" });
+      return st.state;
+    } catch {
+      return "unknown";
+    }
   }
   var rec = null;
   var pending = "";
@@ -18352,7 +18470,12 @@ ${wrong}
       const code = e && e.error;
       if (onError) {
         onError(
-          code === "not-allowed" || code === "service-not-allowed" ? "denied" : code === "no-speech" ? "no-speech" : code || "error"
+          code === "not-allowed" || code === "service-not-allowed" ? "denied"
+            : code === "no-speech" ? "no-speech"
+            : code === "audio-capture" ? "no-mic"
+            : code === "aborted" ? "aborted"
+            : code === "network" ? "network"
+            : code || "error"
         );
       }
     };
@@ -19331,11 +19454,7 @@ ${wrong}
             send.disabled = false;
           },
           onError: (e) => {
-            live.textContent = e === "denied"
-              ? (location.protocol === "file:"
-                ? "\u76F4\u63A5\u53CC\u51FB\u6587\u4EF6\u6253\u5F00\u65F6\uFF0C\u6D4F\u89C8\u5668\u4E0D\u7ED9\u9EA6\u514B\u98CE\u3002\u5148\u5199\u4E0B\u6765\uFF0C\u6216\u7528\u672C\u5730\u670D\u52A1\u5668\u6253\u5F00\u3002"
-                : "\u9EA6\u514B\u98CE\u6CA1\u5F00\u3002\u5230\u8BBE\u7F6E\u91CC\u5141\u8BB8\u4E00\u4E0B\uFF0C\u6216\u8005\u76F4\u63A5\u5199\u4E0B\u6765\u3002")
-              : e === "no-speech" ? "\u6CA1\u542C\u5230\u58F0\u97F3\uFF0C\u518D\u8BD5\u4E00\u6B21\uFF1F" : "\u6CA1\u542C\u6E05\uFF0C\u5199\u4E0B\u6765\u4E5F\u4E00\u6837\u7684\u3002";
+            live.textContent = voiceErrorText(e);
           }
         });
         if (!ok) live.textContent = "\u8BED\u97F3\u6682\u65F6\u7528\u4E0D\u4E86\uFF0C\u5199\u4E0B\u6765\u4E5F\u4E00\u6837\u3002";
@@ -19871,8 +19990,12 @@ ${wrong}
     /* 上一轮已经走完：这次进来就是新一轮。只留累计项（asks、各科难度、礼物偏好），
        关卡、流水、线索、五拍骨架全部归零，否则会被送回终点 */
     const fresh = Boolean(saved && saved.done);
-    const savedAI = !fresh && saved && Array.isArray(saved.ai) ? saved.ai.filter((x) => x && x.choices && !x.writing) : [];
-    const aiMode = saved && typeof saved.aiMode === "boolean" ? saved.aiMode : hasChannel("interest");
+    /* 兴趣世界的五关固定走本地写好的题库。
+       模型现场编一关，顺利时要等十几秒，不顺利时 JSON 一截断整关就没了——
+       孩子宁可做一道普通的题，也不该对着一块空白等。
+       AI 只留在「孩子提问／传画」那一路，且有本地兜底，不会卡住关卡。 */
+    const savedAI = [];
+    const aiMode = false;
     S = {
       world,
       aiMode,
@@ -19903,7 +20026,7 @@ ${wrong}
       /* 累计自己说/写/传画的次数，只增不减：这一趟敢说，就一直算数 */
       asks: Math.max(0, Number(saved && saved.asks) || 0),
       ai: savedAI,
-      arc: fresh ? null : saved && Array.isArray(saved.arc) && saved.arc.length === 5 ? saved.arc : null,
+      arc: null,
       kidNote: fresh ? "" : saved && saved.kidNote || "",
       kidPic: null,
       artComment: fresh ? "" : saved && saved.artComment || "",
@@ -20277,6 +20400,7 @@ ${wrong}
                  <b>\u4E94\u9898\u7B54\u5BF9\u4E86</b>
                  <span>\u753B\u9762\u8D70\u5230\u4E86\u7B2C ${scene + 1} \u683C\u3002\u60F3\u6536\u5DE5\u5C31\u56DE\u5174\u8DA3\u4E16\u754C\uFF0C\u60F3\u63A5\u7740\u8D70\u4E5F\u884C\u3002</span>
                  <button class="done-link" id="worldFinish" type="button">\u770B\u770B\u8FD9\u4E00\u8F6E\u7684\u8BB0\u5F55</button>
+                 <button class="done-link" id="worldPicker" type="button">\u6362\u4E2A\u4E3B\u9898</button>
                </div>${giftBar()}` : ""}
         ${kidTools()}
       </div>
@@ -20323,12 +20447,8 @@ ${wrong}
       btn.addEventListener("click", () => {
         const w = worldOf(btn.dataset.theme);
         reset(w);
-        if (S.aiMode) {
-          if (S.ai.length) paintAIBody();
-          else startStory();
-        } else {
-          paintChapter();
-        }
+        /* 本地五关是现成的，点下去就出题，一帧都不用等 */
+        paintChapter();
       });
     });
     mountAward();
@@ -20362,6 +20482,7 @@ ${wrong}
     const chapterText = aiC ? `${aiC.scene || "\u8FD9\u4E00\u5173"}\uFF1A${aiC.ask}${aiC.text ? "\uFF5C" + aiC.text : ""}` : `${c.title}\uFF1A${c.ask}`;
     const moves = (S.talk || []).map((t) => t.move).filter(Boolean);
     const history = (S.talk || []).slice(-6).map((t) => ({ q: t.q, a: t.a, move: t.move }));
+    const askAt = Date.now();
     S.pending = { text, reply: "", turn: (S.talk || []).length + 1 };
     S.typing = true;
     S.asks = (S.asks || 0) + 1;
@@ -20385,6 +20506,8 @@ ${wrong}
       });
       clearTimeout(fallback);
       if (!S.pending) return;
+      /* 模型回来得太晚（孩子早就看到本地那句了）：不要在他眼前把话换掉 */
+      if (S.pending.reply && Date.now() - askAt > 12e3) return;
       const answer = said && said.text || S.pending.reply || localReply(text, world.name);
       const turn = (S.talk || []).length + 1;
       S.talk = [...S.talk || [], { q: text, a: answer, at: stamp(), move: said && said.move || "" }];
@@ -20473,13 +20596,19 @@ ${wrong}
     const kidMic = root.querySelector("#kidMic");
     function startKidMic() {
       stopSpeak();
-      if (!canVoice()) {
+      /* 本地文件里 Chrome 一定挡住麦克风：不要装作在听，直接说明并聚焦输入框 */
+      const cant = voiceWhy();
+      if (cant) {
         if (kidInput) {
           kidInput.focus();
-          kidInput.placeholder = voiceWhy() || "\u5199\u4E0B\u6765\u4E5F\u4E00\u6837";
+          kidInput.placeholder = cant;
         }
+        toast(cant);
         return;
       }
+      micState().then((st) => {
+        if (st === "denied") toast(voiceErrorText("denied"));
+      });
       listen({
         onPartial: (t) => {
           if (kidInput) kidInput.value = t;
@@ -20496,8 +20625,9 @@ ${wrong}
           }, 650);
         },
         onError: (e) => {
-          if (!kidInput) return;
-          kidInput.placeholder = e === "denied" ? "\u9EA6\u514B\u98CE\u6CA1\u5F00\uFF0C\u5141\u8BB8\u4E00\u6B21\u5C31\u597D\uFF1B\u4E5F\u53EF\u4EE5\u76F4\u63A5\u5199" : "\u6CA1\u542C\u6E05\uFF0C\u518D\u8BF4\u4E00\u6B21\u6216\u8005\u5199\u4E0B\u6765";
+          const msg = voiceErrorText(e);
+          if (kidInput) kidInput.placeholder = msg;
+          toast(msg);
         }
       });
     }
@@ -20550,9 +20680,9 @@ ${wrong}
     const c = world.chapters[stage];
     const done = right >= GOAL_W;
     const foot = S.pending ? `<span class="foot-note">\u5E03\u8C37\u8001\u5E08\u5728\u60F3\u2026</span>
-         <button class="btn btn-ghost" id="worldAck" type="button" disabled>\u7B49\u4E00\u4E0B</button>` : done ? `<span class="foot-note">\u4E94\u9898\u7B54\u5BF9\u4E86 \xB7 \u63A5\u7740\u8D70\u8FD8\u662F\u6362\u4E2A\u4E16\u754C</span>
+         <button class="btn btn-ghost" id="worldAck" type="button" disabled>\u7B49\u4E00\u4E0B</button>` : done ? `<span class="foot-note">\u4E94\u9898\u7B54\u5BF9\u4E86 \xB7 \u63A5\u7740\u8D70\u8FD8\u662F\u6536\u5DE5</span>
          <div class="goal-acts">
-           <button class="btn btn-ghost" id="worldPicker" type="button">\u6362\u4E2A\u4E3B\u9898</button>
+           <button class="btn btn-ghost" id="worldQuitNow" type="button">\u7ED3\u675F\u6311\u6218</button>
            <button class="btn btn-accent" id="worldGoOn" type="button">\u7EE7\u7EED\u6311\u6218 ${marks.arrow}</button>
          </div>` : picked !== null ? `<span class="foot-note">${c.choices[picked].ok ? "\u8FD9\u4E2A\u5224\u65AD\u7AD9\u5F97\u4F4F" : "\u8D70\u4E86\u5F2F\u8DEF\uFF0C\u4F46\u6545\u4E8B\u7EE7\u7EED"}</span>
          <button class="btn btn-accent" id="worldNext" type="button">${c.choices[picked].ok ? "\u5F80\u524D\u8D70" : "\u4E0B\u4E00\u9898"} ${marks.arrow}</button>` : S.talk.length ? `<span class="foot-note">\u804A\u5230\u8FD9\u513F\uFF1F\u8FD8\u662F\u518D\u95EE\u4E00\u53E5</span>
@@ -20665,6 +20795,8 @@ ${wrong}
         saveWorld();
         paintChapter();
       });
+    const quitNow = document.getElementById("worldQuitNow");
+    if (quitNow) quitNow.addEventListener("click", () => closeSheet());
     const back = document.getElementById("worldPicker");
     if (back)
       back.addEventListener("click", () => {
@@ -20756,9 +20888,14 @@ ${wrong}
     if (gift) gift.addEventListener("click", () => paintPrize());
     /* \u7EE7\u7EED\u6311\u6218\uFF1A\u540C\u4E00\u4E2A\u4E16\u754C\u7ACB\u523B\u5F00\u65B0\u4E00\u8F6E\uFF0C\u5404\u79D1\u96BE\u5EA6\u4E0E\u661F\u661F\u7D2F\u8BA1\u90FD\u7559\u7740\uFF0C\u4E0D\u7528\u56DE\u9009\u4E3B\u9898 */
     document.getElementById("worldAgain").addEventListener("click", () => {
+      /* 新一轮从下一关开场：连着玩几轮，题目顺序都不一样 */
+      const nextStage = (Number(S.stage) + 1) % S.world.chapters.length;
       reset(S.world);
-      if (S.aiMode) startStory();
-      else paintChapter();
+      S.stage = nextStage;
+      S.picked = null;
+      S.prevScene = null;
+      saveWorld();
+      paintChapter();
     });
     /* \u7ED3\u675F\u6311\u6218\uFF1A\u6536\u8D77\u9762\u677F\u56DE\u9996\u9875 */
     document.getElementById("worldQuit").addEventListener("click", () => closeSheet());
@@ -20887,6 +21024,12 @@ ${wrong}
     });
   }
   async function startStory() {
+    /* 兜底：AI 主线已停用。万一还有哪条老路径调进来，直接给本地第一关。 */
+    S.aiMode = false;
+    S.ai = [];
+    paintChapter();
+    return;
+    /* eslint-disable no-unreachable */
     storyBusy("\u5C3C\u514B\u6B63\u5728\u642D\u8FD9\u4E00\u8F6E\u7684\u6545\u4E8B\u2026", `${S.world.name} \xB7 \u5148\u5B9A\u4E94\u5173\u7684\u9AA8\u67B6\uFF0C\u518D\u5199\u7B2C\u4E00\u5173`, paintChapter);
     const story = await fetchChapter(1, [], { timeout: 5e4 });
     if (!story) {
@@ -21224,7 +21367,7 @@ ${wrong}
       key: "interest",
       name: "\u5174\u8DA3\u4E16\u754C",
       what: "\u5199\u6545\u4E8B\u4E0E\u9009\u62E9\u5173\u5361",
-      hint: "\u8FDB\u5165\u5174\u8DA3\u4E16\u754C\u65F6\u7528\u8FD9\u4E00\u8DEF\u3002\u6587\u6848\u8981\u6C42\u66F4\u6709\u753B\u9762\u611F\uFF0C\u53EF\u4EE5\u6362\u4E2A\u4FBF\u5B9C\u7684\u5927\u6A21\u578B\u3002\u7559\u7A7A\u5C31\u8D70\u672C\u5730\u5199\u597D\u7684\u4E94\u5173\u3002",
+      hint: "\u5174\u8DA3\u4E16\u754C\u7684\u4E94\u5173\u56FA\u5B9A\u8D70\u672C\u5730\u5199\u597D\u7684\u9898\u5E93\uFF0C\u4E0D\u4F1A\u7B49\u6A21\u578B\u3002\u8FD9\u4E00\u8DEF\u53EA\u7528\u4E8E\u5B69\u5B50\u70B9\u300C\u8BF4\u60F3\u6CD5 / \u4F20\u5F20\u753B\u300D\u65F6\u7684\u81EA\u7531\u5BF9\u8BDD\uFF0C\u7559\u7A7A\u4E5F\u4E0D\u5F71\u54CD\u95EF\u5173\u3002",
       ph: "deepseek-flash"
     },
     {
