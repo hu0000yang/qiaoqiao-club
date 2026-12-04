@@ -7568,6 +7568,42 @@ select.input {
   padding-top: 24px;
 }
 
+/* 流式上屏：正文一到就先给孩子看，选项随后跟上 */
+.world-imm .wstream {
+  display: block;
+  font-size: 15px;
+  line-height: 1.78;
+  letter-spacing: .1px;
+  color: var(--ink-1, #3b3733);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.world-imm .wstream:empty {
+  display: none;
+}
+
+.world-imm .bubble.has-text .wline {
+  display: none;
+}
+
+.world-imm .bubble.has-text::after {
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 14px;
+  margin-left: 3px;
+  background: currentColor;
+  opacity: .35;
+  vertical-align: -2px;
+  animation: caret 1.05s steps(1) infinite;
+}
+
+@keyframes caret {
+  0%, 49% { opacity: .35; }
+  50%, 100% { opacity: 0; }
+}
+
 /* 空白落在工具行之后：内容贴顶，选项沉底，中间是呼吸而不是断裂 */
 .world-imm .world-body .kid-tools {
   margin-top: auto;
@@ -13482,6 +13518,7 @@ select.input {
     if (synth) {
       try {
         synth.cancel();
+        synth.resume();
       } catch {
       }
     }
@@ -13504,10 +13541,13 @@ select.input {
       u.pitch = natural ? 1 : 0.98;
       u.volume = 1;
       let done = false;
+      let started = false;
+      let retried = false;
       const finish2 = () => {
         if (done) return;
         done = true;
         clearTimeout(guardTimer);
+        clearTimeout(startTimer);
         guardTimer = null;
         if (job.onEnd) {
           try {
@@ -13515,17 +13555,51 @@ select.input {
           } catch {
           }
         }
-        sayNext(90);
+        sayNext(110);
       };
-      guardTimer = setTimeout(finish2, 1500 + job.text.length * 280);
+      /* Chrome 在 cancel() 之后极短时间里调用 speak() 会静默失败：
+         不抛异常、不触发 onend，看起来就是"点了没反应"。
+         所以这里加一道判断——1.4 秒还没开口，就重来一次。 */
+      let startTimer = null;
+      u.onstart = () => {
+        started = true;
+        clearTimeout(startTimer);
+        clearTimeout(guardTimer);
+        guardTimer = setTimeout(finish2, 1600 + job.text.length * 300);
+      };
       u.onend = finish2;
       u.onerror = finish2;
       current = u;
-      try {
-        synth.speak(u);
-      } catch {
-        finish2();
-      }
+      const fire = () => {
+        try {
+          synth.speak(u);
+        } catch {
+          finish2();
+          return;
+        }
+        startTimer = setTimeout(() => {
+          if (started || done) return;
+          if (retried) {
+            finish2();
+            return;
+          }
+          retried = true;
+          try {
+            synth.cancel();
+          } catch {
+          }
+          setTimeout(() => {
+            if (done) return;
+            try {
+              synth.speak(u);
+            } catch {
+              finish2();
+            }
+          }, 260);
+        }, 1400);
+      };
+      fire();
+      guardTimer = setTimeout(finish2, 2200 + job.text.length * 320);
     }, delay);
   }
   function speak(text, { key = "", force = false, onEnd = null, rate = 0 } = {}) {
@@ -13546,7 +13620,7 @@ select.input {
     if (onEnd) jobs[jobs.length - 1].onEnd = onEnd;
     voicing = true;
     emit(true);
-    sayNext(120);
+    sayNext(260);
     return true;
   }
   function setVoiceOn(on) {
@@ -14188,8 +14262,47 @@ select.input {
     }
     return last;
   }
+  /* 从「半截 JSON」里取出某个字符串字段已经收到的部分。
+     流式时模型先吐 text，孩子就能一边读一边等选项，不用盯着骨架空转。 */
+  function partialStr(buf, key) {
+    if (!buf) return "";
+    const m = new RegExp('"' + key + '"\\s*:\\s*"').exec(buf);
+    if (!m) return "";
+    let i = m.index + m[0].length;
+    let out = "";
+    while (i < buf.length) {
+      const ch = buf[i];
+      if (ch === "\\") {
+        const nx = buf[i + 1];
+        if (nx === undefined) break;
+        if (nx === "u") {
+          const hex = buf.slice(i + 2, i + 6);
+          if (!/^[0-9a-fA-F]{4}$/.test(hex)) break;
+          out += String.fromCharCode(parseInt(hex, 16));
+          i += 6;
+          continue;
+        }
+        out += nx === "n" ? "\n" : nx === "t" ? " " : nx === "r" ? "" : nx;
+        i += 2;
+        continue;
+      }
+      if (ch === '"') break;
+      out += ch;
+      i += 1;
+    }
+    return out;
+  }
+
+  /* 「写一关小故事」不需要推理。DeepSeek 的 reasoner 会先想十几秒再开口，
+     而这道题只要三四句话。官方接口上能换就换成非思考版本，省下的都是孩子的等待。 */
+  function pickModel(c) {
+    const m = String(c && c.model || "");
+    const base = String(c && c.base || "");
+    if (/deepseek\.com/i.test(base) && /reasoner|deepseek-r1/i.test(m)) return "deepseek-chat";
+    return m;
+  }
   async function ask(kind, messages, opts2 = {}) {
-    const { temperature = 0.7, timeout = 6e4, json = false, bumps = 0 } = opts2;
+    const { temperature = 0.7, timeout = 6e4, json = false, bumps = 0, onDelta = null } = opts2;
     const c = channelOf(kind);
     let maxTokens = Number(opts2.maxTokens) || 900;
     if (c && c.base && c.model) {
@@ -14215,12 +14328,11 @@ select.input {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + c.key },
           body: JSON.stringify({
-            model: c.model,
+            model: pickModel(c),
             messages,
             temperature,
             max_tokens: maxTokens,
-            reasoning_effort: "low",
-            stream: false,
+            stream: Boolean(onDelta),
             ...variants[i]
           }),
           signal: ctrl.signal
@@ -14236,6 +14348,84 @@ select.input {
           note({ kind, ok: false, status: res.status, ms, why: lastWhy });
           return null;
         }
+        if (onDelta && res.body && typeof res.body.getReader === "function") {
+          const reader = res.body.getReader();
+          const dec = new TextDecoder("utf-8");
+          let buf = "";
+          let acc = "";
+          let fin = "";
+          let usage = null;
+          const feed = (line) => {
+            const t = line.trim();
+            if (!t || t.charCodeAt(0) !== 100) return;
+            if (t.slice(0, 5) !== "data:") return;
+            const payload = t.slice(5).trim();
+            if (!payload || payload === "[DONE]") return;
+            let d = null;
+            try {
+              d = JSON.parse(payload);
+            } catch {
+              return;
+            }
+            if (d && d.usage) usage = d.usage;
+            const ch = d && d.choices && d.choices[0];
+            if (!ch) return;
+            const piece = ch.delta && typeof ch.delta.content === "string" ? ch.delta.content : "";
+            if (piece) {
+              acc += piece;
+              try {
+                onDelta(acc);
+              } catch {
+              }
+            }
+            if (ch.finish_reason) fin = ch.finish_reason;
+          };
+          while (true) {
+            const r = await reader.read();
+            if (r.done) break;
+            buf += dec.decode(r.value, { stream: true });
+            let nl;
+            while ((nl = buf.indexOf("\n")) >= 0) {
+              feed(buf.slice(0, nl));
+              buf = buf.slice(nl + 1);
+            }
+          }
+          buf += dec.decode();
+          if (buf.trim()) feed(buf);
+          const ms2 = Date.now() - t0;
+          /* 有的中转/代理 openai 兼容接口会无视 stream:true，直接回一整段 JSON。
+             这时 SSE 解析拿不到任何 delta。不能就此判失败，退回一次性读取再试。 */
+          if (!String(acc).trim() && !fin && !opts2.__noStream) {
+            return ask(kind, messages, { ...opts2, onDelta: null, __noStream: true });
+          }
+          if (!String(acc).trim()) {
+            if (bumps < 1 && fin === "length") {
+              lastWhy = "\u601D\u8003\u7528\u5B8C\u4E86\u989D\u5EA6\uFF08finish_reason=length\uFF09";
+              note({ kind, ok: false, status: res.status, ms: ms2, why: lastWhy, retrying: true });
+              setTokNeed(c, Math.min(4800, Math.max(2400, Math.round(maxTokens * 1.5))));
+              return ask(kind, messages, {
+                ...opts2,
+                maxTokens: Math.min(4800, Math.round(maxTokens * 1.5)),
+                json: false,
+                bumps: bumps + 1
+              });
+            }
+            lastWhy = "\u8FD4\u56DE\u7A7A\u5185\u5BB9" + (fin ? "\uFF08" + fin + "\uFF09" : "");
+            note({ kind, ok: false, status: res.status, ms: ms2, why: lastWhy, model: c.model });
+            return null;
+          }
+          note({
+            kind,
+            ok: true,
+            status: res.status,
+            ms: ms2,
+            stream: true,
+            model: pickModel(c),
+            tokens: usage ? { in: usage.prompt_tokens, out: usage.completion_tokens } : null,
+            why: ""
+          });
+          return acc;
+        }
         const data = await res.json();
         const choice = data && data.choices && data.choices[0] || {};
         const msg = choice.message || {};
@@ -14246,10 +14436,10 @@ select.input {
         if (!String(text).trim() && bumps < 1 && finish2 === "length") {
           lastWhy = "\u601D\u8003\u7528\u5B8C\u4E86\u989D\u5EA6\uFF08finish_reason=length\uFF09";
           note({ kind, ok: false, status: res.status, ms, why: lastWhy, retrying: true });
-          setTokNeed(c, Math.min(8e3, Math.max(2400, Math.round(maxTokens * 2))));
+          setTokNeed(c, Math.min(4800, Math.max(2400, Math.round(maxTokens * 1.5))));
           return ask(kind, messages, {
             ...opts2,
-            maxTokens: Math.min(8e3, Math.round(maxTokens * 2)),
+            maxTokens: Math.min(4800, Math.round(maxTokens * 1.5)),
             json: false,
             bumps: bumps + 1
           });
@@ -14264,7 +14454,7 @@ select.input {
           ok: true,
           status: res.status,
           ms,
-          model: c.model,
+          model: pickModel(c),
           tokens: usage ? { in: usage.prompt_tokens, out: usage.completion_tokens } : null,
           why: ""
         });
@@ -14453,6 +14643,39 @@ ${avoidText}`;
       };
     });
   }
+  /* 一句话里最多能塞多少事？三年级孩子一口气读不完就算不合格。
+     这段是「看得懂」的兜底：模型再好也会偶尔写飞，拦在落关之前。 */
+  var VERB = /[\u770B\u6BD4\u95EE\u6570\u6478\u8BD5\u53BB\u627E\u62FF\u7B97\u60F3\u542C\u8D70\u7FFB\u5C1D\u95FB\u63A8\u91CF\u79F0\u8BB0\u753B\u6572\u653E\u6316\u6362\u8BF4\u5199\u505A\u56DE\u7AD9\u8E72\u8DEA\u63A8]/;
+  function sentenceLen(t) {
+    const arr = String(t || "").split(/[\u3002\uFF01\uFF1F!?]/).map((x) => x.replace(/\s+/g, "")).filter(Boolean);
+    if (!arr.length) return 999;
+    return Math.max.apply(null, arr.map((x) => x.length));
+  }
+  function readBad(story, choices) {
+    const txt = String(story.text || "").replace(/\s+/g, "");
+    if (txt.length < 12) return "\u6B63\u6587\u592A\u77ED";
+    const longest = sentenceLen(txt);
+    if (longest > 32) return `\u4E00\u53E5\u8BDD\u592A\u957F\uFF08${longest}\u5B57\uFF09`;
+    /* \u771F\u6B63\u8BFB\u4E0D\u61C2\u7684\u4E0D\u662F\u5B57\u6570\uFF0C\u662F\u4E00\u53E5\u91CC\u5806\u4E86\u51E0\u4EF6\u4E8B\u3002\u9017\u53F7\u5C31\u662F\u4E8B\u7684\u5206\u754C\u3002 */
+    const cs = txt.split(/[\u3002\uFF01\uFF1F!?]/).filter((x) => x.trim());
+    const worst = Math.max.apply(null, cs.map((x) => (x.match(/[\uFF0C,\uFF1B;]/g) || []).length));
+    if (worst > 2) return `\u4E00\u53E5\u91CC\u5806\u4E86 ${worst + 1} \u4EF6\u4E8B`;
+    const parts = txt.split(/[\u3002\uFF01\uFF1F!?]/).filter((x) => x.trim());
+    if (parts.length > 5) return "\u53E5\u5B50\u592A\u591A";
+    const ask = String(story.ask || "");
+    const q = (ask.match(/[\uFF1F?]/g) || []).length;
+    if (q > 1) return "ask \u95EE\u4E86\u4E24\u4EF6\u4E8B";
+    if (ask.length > 26) return "ask \u592A\u957F";
+    /* \u9009\u9879\u53EA\u5B88\u4E00\u6761\uFF1A\u5FC5\u987B\u6709\u4E00\u4E2A\u771F\u6B63\u7684\u52A8\u4F5C\u3002
+       \u201C\u76F4\u63A5\u63A8\u95E8\u201D\u8FD9\u79CD\u56DB\u5B57\u7684\u662F\u597D\u5199\u6CD5\uFF0C\u4E0D\u80FD\u62E6\uFF1B
+       \u201C\u6478\u6696\u77F3\u6BD4\u6C34\u73E0\u201D\u4E0D\u662F\u9760\u957F\u5EA6\u80FD\u62E6\u4F4F\u7684\uFF0C\u9760\u7684\u662F\u63D0\u793A\u8BCD\u91CC\u7684\u53CD\u4F8B\u3002 */
+    for (const c of choices) {
+      const t = String(c.t || "").trim();
+      if (t.length < 3) return `\u9009\u9879\u592A\u77ED\uFF08${t}\uFF09`;
+      if (!VERB.test(t)) return `\u9009\u9879\u6CA1\u6709\u52A8\u4F5C\uFF08${t}\uFF09`;
+    }
+    return "";
+  }
   function normArc(a) {
     if (!Array.isArray(a) || a.length < 5) return null;
     const out = a.slice(0, 5).map((x) => {
@@ -14471,6 +14694,7 @@ ${avoidText}`;
   async function genStory(setting, {
     stage = 1,
     total = 5,
+    onText = null,
     prev = [],
     kidNote = "",
     kidPic = null,
@@ -14506,63 +14730,118 @@ ${talkHint ? "\u4ED6\u521A\u624D\u8BF4\u8FC7\uFF1A" + talkHint + "\uFF08\u80FD\u
 ${avoid.length ? "\u8FD9\u4E9B\u60C5\u8282\u5DF2\u7ECF\u7528\u8FC7\u4E86\uFF0C\u522B\u518D\u91CD\u590D\uFF1A\n" + avoid.slice(-8).map((x) => "  * " + x).join("\n") : ""}
 ${kidNote ? "\u5B69\u5B50\u81EA\u5DF1\u60F3\u8BF4\u7684\uFF08\u5C3D\u91CF\u628A\u8FD9\u70B9\u5199\u8FDB\u60C5\u8282\uFF09\uFF1A" + kidNote : ""}
 
-\u5199\u6CD5\uFF1A
-- \u8FD9\u4E00\u5173\u8981\u85CF\u4E00\u9053\u3010${subName || "\u7EFC\u5408"}\u3011\u9898\uFF1A\u4E09\u4E2A\u884C\u52A8\u91CC\u53EA\u6709\u4E00\u4E2A\u66F4\u7AD9\u5F97\u4F4F\uFF0C\u53E6\u5916\u4E24\u4E2A\u5404\u6709\u4EE3\u4EF7\uFF0C\u4EE3\u4EF7\u8981\u8BF4\u5F97\u5177\u4F53\uFF0C\u4E0D\u5413\u552C\u4EBA\u3002
-- \u96BE\u9898\u4E0D\u80FD\u9760\u731C\uFF1A\u6B63\u786E\u7B54\u6848\u5FC5\u987B\u80FD\u4ECE\u9898\u5E72\u91CC\u7684\u6570\u5B57/\u8BC1\u636E\u63A8\u51FA\u6765\uFF1B\u9519\u8BEF\u9009\u9879\u8981\u5BF9\u5E94\u4E00\u79CD\u771F\u7684\u4F1A\u72AF\u7684\u9519\u3002
-${stage > 1 ? "- \u63A5\u7740\u4E0A\u4E00\u5173\u5F80\u4E0B\u8D70\uFF1A\u7B2C\u4E00\u53E5\u5C31\u8981\u63A5\u4F4F\u5B69\u5B50\u521A\u624D\u90A3\u4E00\u6B65\uFF0C\u4E0D\u8981\u91CD\u65B0\u4ECB\u7ECD\u4E16\u754C\u3001\u4E0D\u8981\u4ECE\u5934\u5F00\u573A\u3002" : "- \u5F00\u573A\u5C31\u8981\u6709\u753B\u9762\uFF1A\u76F4\u63A5\u7ED9\u4E00\u4E2A\u5177\u4F53\u573A\u666F\u3001\u4E00\u4EF6\u6B63\u5728\u53D1\u751F\u7684\u4E8B\uFF0C\u4E0D\u8981\u4ECE\u4ECB\u7ECD\u4E16\u754C\u5F00\u59CB\u3002"}
-- \u6B63\u6587 100 \u5B57\u4EE5\u5185\uFF0C\u6709\u753B\u9762\u611F\uFF0C\u6545\u4E8B\u8981\u5F80\u4E0B\u8D70\uFF0C\u4E0D\u8981\u505C\u5728\u539F\u5730\u603B\u7ED3\u3002
-- \u8FD9\u4E00\u5173\u6362\u4E2A\u573A\u666F\uFF1A\u53EF\u4EE5\u7528\u300C${scene}\u300D\u3002\u4E0D\u8981\u548C\u524D\u9762\u51E0\u5173\u7684\u5F00\u5934\u4E00\u6837\u3002
-- \u53EA\u8F93\u51FA JSON\uFF0C\u4E0D\u8981 markdown\uFF0C\u4E0D\u8981\u89E3\u91CA\u3002
+\u5199\u6CD5\uFF08\u9010\u6761\u81EA\u67E5\uFF0C\u4E00\u6761\u4E0D\u5408\u683C\u5C31\u91CD\u5199\uFF09\uFF1A
+- \u6B63\u6587\u5199 3\u20134 \u53E5\uFF0C\u603B\u5171\u4E0D\u8D85\u8FC7 90 \u5B57\uFF0C\u6BCF\u53E5 8\u201328 \u5B57\u3002\u6C49\u5B57\u548C\u6570\u5B57\u5404\u8BA1 1 \u5B57\uFF0C\u6807\u70B9\u4E0D\u8BA1\u3002
+- \u3010\u4E00\u53E5\u4E00\u4EF6\u4E8B\u3011\u6BCF\u53E5\u53EA\u5199\u4E00\u4E2A\u4E3B\u8981\u52A8\u4F5C\uFF0C\u6216\u8005\u4E00\u4E2A\u4E8B\u5B9E\u3002\u4E0D\u8981\u7528\u9017\u53F7\u3001\u987F\u53F7\u3001\u5206\u53F7\u628A\u51E0\u4EF6\u4E0D\u540C\u7684\u4E8B\u5E76\u5728\u4E00\u53E5\u91CC\uFF1B\u9700\u8981\u53E6\u4E00\u6761\u7EBF\u7D22\uFF0C\u5C31\u53E6\u8D77\u4E00\u53E5\u3002
+- \u3010\u672C\u5173\u81EA\u8DB3\u3011\u5730\u70B9\u3001\u4EBA\u7269\u3001\u7269\u4EF6\u3001\u6570\u91CF\uFF0C\u53EA\u8981\u9898\u76EE\u8981\u7528\u5230\uFF0C\u5C31\u5FC5\u987B\u5728\u672C\u5173\u6B63\u6587\u91CC\u4EA4\u5F85\u6E05\u695A\u3002
+  \u4E0D\u5F97\u51FA\u73B0\u300C\u8D70\u5B8C\u300D\u300C\u90A3\u91CC\u300D\u300C\u90A3\u5757\u300D\u8FD9\u79CD\u6CA1\u6709\u660E\u786E\u6240\u6307\u7684\u8BF4\u6CD5\uFF1B\u4E0D\u8981\u8BA9\u5B69\u5B50\u53BB\u8BB0\u524D\u9762\u51E0\u5173\u7684\u8DDD\u79BB\u3001\u4F4D\u7F6E\u3002
+- \u3010\u4E24\u6761\u7EBF\u7D22\u5185\u3011\u6B63\u6587\u7ED9\u51FA 1\u20132 \u6761\u548C\u9898\u76EE\u76F4\u63A5\u76F8\u5173\u7684\u7EBF\u7D22\uFF0C\u6BCF\u6761\u53EA\u542B\u4E00\u4E2A\u4E8B\u5B9E\uFF08\u4E00\u4E2A\u89C2\u5BDF\u7ED3\u679C\uFF0C\u6216\u4E00\u4E2A\u6BD4\u8F83\u7ED3\u679C\uFF09\u3002\u4E0D\u8981\u5148\u628A\u7B54\u6848\u5199\u51FA\u6765\u518D\u8BA9\u5B69\u5B50\u731C\u7406\u7531\u3002
+- \u3010\u7B54\u6848\u80FD\u63A8\u51FA\u6765\u3011\u53EA\u8BFB\u672C\u5173\u6B63\u6587\u548C\u4E09\u4E2A\u9009\u9879\uFF0C\u5B69\u5B50\u5FC5\u987B\u80FD\u6307\u51FA\u54EA\u4E00\u6761\u7EBF\u7D22\u652F\u6301\u6B63\u786E\u9009\u9879\uFF0C\u4E14\u80FD\u8BF4\u6E05\u53E6\u5916\u4E24\u4E2A\u4E3A\u4EC0\u4E48\u4E0D\u5408\u3002\u4E24\u4E2A\u9009\u9879\u90FD\u8BF4\u5F97\u901A\uFF0C\u5C31\u91CD\u5199\u3002\u4E0D\u8981\u8BA9\u6B63\u786E\u7B54\u6848\u4F9D\u8D56\u672C\u5173\u6CA1\u7ED9\u7684\u77E5\u8BC6\u3002
+- \u3010\u9009\u9879\u540C\u53E5\u5F0F\u3011\u4E09\u4E2A\u9009\u9879\u90FD\u662F\u5B8C\u6574\u7684\u4E00\u53E5\uFF0C6\u201316 \u5B57\uFF0C\u7528\u540C\u4E00\u79CD\u53E5\u5F0F\uFF08\u90FD\u662F\u300C\u505A\u4EC0\u4E48\uFF0C\u770B\u4EC0\u4E48\u300D\uFF09\uFF0C\u6BCF\u4E2A\u90FD\u8981\u5199\u6E05\u695A\u5BF9\u8C61\u3002
+  \u53CD\u4F8B\uFF08\u4E0D\u8BB8\u8FD9\u6837\u5199\uFF09\uFF1A\u300C\u6478\u6696\u77F3\u6BD4\u6C34\u73E0\u300D\u300C\u7FFB\u77F3\u627E\u88C2\u7F1D\u300D\u2014\u2014\u6CA1\u6709\u5BF9\u8C61\uFF0C\u4E0D\u77E5\u9053\u6BD4\u4EC0\u4E48\u3002
+  \u6B63\u4F8B\uFF1A\u300C\u6478\u4E00\u6478\u8FD9\u5757\u77F3\u5934\uFF0C\u770B\u6C34\u73E0\u591A\u4E0D\u591A\u300D\u3002
+- \u3010\u53EA\u95EE\u4E00\u4EF6\u4E8B\u3011ask \u53EA\u6709\u4E00\u4E2A\u95EE\u53F7\uFF0C15 \u5B57\u4EE5\u5185\uFF0C\u95EE\u7684\u5185\u5BB9\u5FC5\u987B\u80FD\u7531\u6B63\u6587\u7EBF\u7D22\u5224\u65AD\u3002\u4E0D\u8981\u300C\u2026\uFF1F\u9009\u54EA\u4E2A\u2026\uFF1F\u300D\u8FD9\u79CD\u4E24\u4E2A\u95EE\u53E5\uFF0C\u4E5F\u4E0D\u8981\u300C\u54EA\u79CD\u6700\u597D\u300D\u8FD9\u79CD\u6CA1\u6709\u6807\u51C6\u7684\u95EE\u6CD5\u3002
+- ${stage > 1 ? "\u3010\u63A5\u4F4F\u4E0A\u4E00\u6B65\u3011\u7B2C\u4E00\u53E5\u63A5\u4F4F\u5B69\u5B50\u521A\u624D\u90A3\u4E00\u6B65\uFF0C\u4F46\u7406\u89E3\u9898\u76EE\u9700\u8981\u7684\u4FE1\u606F\uFF0C\u8FD8\u662F\u8981\u5728\u672C\u5173\u4EA4\u4EE3\u3002" : "\u3010\u4E00\u4E0B\u5C31\u8FDB\u5165\u3011\u7B2C\u4E00\u53E5\u5199\u6E05\u5730\u70B9\u548C\u6B63\u5728\u53D1\u751F\u7684\u4E8B\u3002"}
+- \u573A\u666F\u6807\u9898\u7528\u300C${scene}\u300D\u8FD9\u7C7B\u5177\u4F53\u5730\u70B9\uFF0C6 \u5B57\u4EE5\u5185\uFF0C\u4E0D\u8981\u7528\u4E3B\u9898\u8BCD\u3002
+- \u3010\u5199\u5B8C\u81EA\u67E5\u3011\u53EA\u8BFB\u8FD9\u4E00\u5173\u7684\u6B63\u6587\u3001\u63D0\u95EE\u3001\u4E09\u4E2A\u9009\u9879\uFF1A\u5B69\u5B50\u80FD\u4E0D\u80FD\u6307\u51FA\u90A3\u6761\u7EBF\u7D22\uFF1F\u80FD\u4E0D\u80FD\u8BF4\u6E05\u53E6\u4E24\u4E2A\u4E3A\u4EC0\u4E48\u4E0D\u5BF9\uFF1F\u4E0D\u80FD\u5C31\u91CD\u5199\u3002
+- \u3010\u8F93\u51FA\u987A\u5E8F\u3011\u5FC5\u987B\u5148\u5199 text\uFF0C\u518D\u5199\u522B\u7684\u5B57\u6BB5\u3002\u53EA\u8F93\u51FA JSON\uFF0C\u4E0D\u8981 markdown\uFF0C\u4E0D\u8981\u89E3\u91CA\u3002
 
 ${stage === 1 && !arc
-        ? `{"arc":[{"b":"\u7B2C\u4E00\u62CD\uFF1A\u5728\u54EA\u91CC\u9047\u5230\u4EC0\u4E48","s":"math"},{"b":"\u7B2C\u4E8C\u62CD","s":"chinese"},{"b":"\u7B2C\u4E09\u62CD","s":"science"},{"b":"\u7B2C\u56DB\u62CD","s":"math"},{"b":"\u7B2C\u4E94\u62CD\uFF1A\u600E\u4E48\u6536\u5C3E","s":"chinese"}],"scene":"\u8FD9\u4E00\u5173\u7684\u573A\u666F\u6807\u9898\uFF088\u5B57\u4EE5\u5185\uFF09","text":"\u53D1\u751F\u4E86\u4EC0\u4E48\uFF08100\u5B57\u5185\uFF09","ask":"\u8981\u5B69\u5B50\u51B3\u5B9A\u4EC0\u4E48\uFF0830\u5B57\u5185\uFF09","choices":[{"t":"\u884C\u52A8A","r":"\u9009\u4E86\u8FD9\u4E2A\u4F1A\u600E\u6837\uFF0840\u5B57\u5185\uFF09","good":true},{"t":"\u884C\u52A8B","r":"...","good":false},{"t":"\u884C\u52A8C","r":"...","good":false}],"clue":"\u9009\u5B8C\u540E\u53EF\u5F97\u7684\u4E00\u6761\u7EBF\u7D22\uFF0820\u5B57\u5185\uFF09"}`
-        : `{"scene":"\u8FD9\u4E00\u5173\u7684\u573A\u666F\u6807\u9898\uFF088\u5B57\u4EE5\u5185\uFF09","text":"\u53D1\u751F\u4E86\u4EC0\u4E48\uFF08100\u5B57\u5185\uFF09","ask":"\u8981\u5B69\u5B50\u51B3\u5B9A\u4EC0\u4E48\uFF0830\u5B57\u5185\uFF09","choices":[{"t":"\u884C\u52A8A","r":"\u9009\u4E86\u8FD9\u4E2A\u4F1A\u600E\u6837\uFF0840\u5B57\u5185\uFF09","good":true},{"t":"\u884C\u52A8B","r":"...","good":false},{"t":"\u884C\u52A8C","r":"...","good":false}],"clue":"\u9009\u5B8C\u540E\u53EF\u5F97\u7684\u4E00\u6761\u7EBF\u7D22\uFF0820\u5B57\u5185\uFF09"}`}`;
+        ? `{"text":"\u53D1\u751F\u4E86\u4EC0\u4E48\uFF082\u20133 \u53E5\uFF0C\u6BCF\u53E5\u4E0D\u8D85 20 \u5B57\uFF09","scene":"\u5177\u4F53\u5730\u70B9\uFF086 \u5B57\u4EE5\u5185\uFF09","ask":"\u53EA\u95EE\u4E00\u4EF6\u4E8B\uFF081 \u4E2A\u95EE\u53F7\uFF0C15 \u5B57\u5185\uFF09","choices":[{"t":"\u505A\u4EC0\u4E48\uFF0C\u770B\u4EC0\u4E48","r":"\u9009\u4E86\u4F1A\u600E\u6837\uFF0840\u5B57\u5185\uFF09","good":true},{"t":"...","r":"...","good":false},{"t":"...","r":"...","good":false}],"clue":"\u7EBF\u7D22\uFF0820\u5B57\u5185\uFF09","arc":[{"b":"\u7B2C\u4E00\u62CD","s":"math"},{"b":"\u7B2C\u4E8C\u62CD","s":"chinese"},{"b":"\u7B2C\u4E09\u62CD","s":"science"},{"b":"\u7B2C\u56DB\u62CD","s":"math"},{"b":"\u7B2C\u4E94\u62CD\uFF1A\u600E\u4E48\u6536\u5C3E","s":"chinese"}]}`
+        : `{"text":"\u53D1\u751F\u4E86\u4EC0\u4E48\uFF082\u20133 \u53E5\uFF0C\u6BCF\u53E5\u4E0D\u8D85 20 \u5B57\uFF09","scene":"\u5177\u4F53\u5730\u70B9\uFF086 \u5B57\u4EE5\u5185\uFF09","ask":"\u53EA\u95EE\u4E00\u4EF6\u4E8B\uFF081 \u4E2A\u95EE\u53F7\uFF0C15 \u5B57\u5185\uFF09","choices":[{"t":"\u505A\u4EC0\u4E48\uFF0C\u770B\u4EC0\u4E48","r":"\u9009\u4E86\u4F1A\u600E\u6837\uFF0840\u5B57\u5185\uFF09","good":true},{"t":"...","r":"...","good":false},{"t":"...","r":"...","good":false}],"clue":"\u7EBF\u7D22\uFF0820\u5B57\u5185\uFF09"}`}`;
     const user = kidPic ? [
       { type: "text", text: "\u5199\u8FD9\u4E00\u5173\u3002\u8FD9\u5F20\u56FE\u662F\u5B69\u5B50\u753B\u7684\u6216\u62CD\u7684\uFF0C\u53EF\u4EE5\u501F\u5B83\u7684\u5143\u7D20\u3002" },
       { type: "image_url", image_url: { url: kidPic } }
     ] : "\u5199\u8FD9\u4E00\u5173\u3002";
-    let text = await ask(
-      "interest",
-      [
-        { role: "system", content: sys },
-        { role: "user", content: user }
-      ],
-      { temperature: 1, maxTokens: 2400, timeout, json: true }
-    );
-    if (!text && kidPic) {
-      text = await ask(
+    /* 最多写两遍：第二遍把上一遍哪里不合格直接甩回去，
+       比让孩子等一关读不懂的题更划算（预写在后台跑，孩子看不到这一轮）。 */
+    let out = null;
+    let bad = "";
+    for (let round = 0; round < 2 && !out; round++) {
+      const tip = round && bad ? `\n\n\u3010\u4E0A\u4E00\u6B21\u5199\u5F97\u4E0D\u5408\u683C\uFF1A${bad}\u3002\u4E25\u683C\u6309\u4E0A\u9762\u7684\u5B57\u6570\u4E0E\u53E5\u5F0F\u91CD\u5199\u3002\u3011` : "";
+      let text = await ask(
         "interest",
         [
-          { role: "system", content: sys },
-          { role: "user", content: "\u5199\u8FD9\u4E00\u5173\u3002" }
+          { role: "system", content: sys + tip },
+          { role: "user", content: user }
         ],
-        { temperature: 1, maxTokens: 2400, timeout, json: true }
+        {
+          temperature: round ? 0.55 : 1,
+          maxTokens: 3000,
+          timeout,
+          json: true,
+          onDelta: onText
+            ? (acc) => {
+                const part = partialStr(acc, "text");
+                if (part) onText(part);
+              }
+            : null
+        }
       );
+      if (!text && kidPic && !round) {
+        text = await ask(
+          "interest",
+          [
+            { role: "system", content: sys },
+            { role: "user", content: "\u5199\u8FD9\u4E00\u5173\u3002" }
+          ],
+          {
+            temperature: 1,
+            maxTokens: 3000,
+            timeout,
+            json: true,
+            onDelta: onText
+              ? (acc) => {
+                  const part = partialStr(acc, "text");
+                  if (part) onText(part);
+                }
+              : null
+          }
+        );
+      }
+      const o = pickJson(text);
+      if (!o || !Array.isArray(o.choices) || o.choices.length < 2) {
+        bad = "JSON \u4E0D\u5B8C\u6574";
+        continue;
+      }
+      const choices = o.choices.slice(0, 3).map((c) => ({
+        t: String(c.t || "").trim().slice(0, 26),
+        r: String(c.r || "").slice(0, 90),
+        good: Boolean(c.good)
+      }));
+      const good = choices.filter((c) => c.good);
+      if (good.length !== 1) {
+        bad = "\u6B63\u786E\u9009\u9879\u4E0D\u662F\u6070\u597D\u4E00\u4E2A";
+        continue;
+      }
+      if (choices.length !== 3 || choices.some((c) => !c.t || !c.r)) {
+        bad = "\u9009\u9879\u7F3A\u5B57";
+        continue;
+      }
+      const story = {
+        scene: String(o.scene || "").slice(0, 20),
+        text: String(o.text || "").slice(0, 150),
+        ask: String(o.ask || "").slice(0, 60),
+        choices,
+        clue: String(o.clue || "").slice(0, 40),
+        subject: subject || "",
+        lv: lv.lv,
+        arc: normArc(o.arc),
+        source: "ai"
+      };
+      const why2 = readBad(story, choices);
+      if (why2) {
+        bad = why2;
+        note({ kind: "interest", ok: false, ms: 0, why: "\u8BFB\u4E0D\u61C2\uFF08" + why2 + "\uFF09\uFF0C\u91CD\u5199" });
+        continue;
+      }
+      out = story;
     }
-    const o = pickJson(text);
-    if (!o || !Array.isArray(o.choices) || o.choices.length < 2) {
-      note({ kind: "interest", ok: false, ms: 0, why: "\u8FD4\u56DE\u7684 JSON \u4E0D\u5B8C\u6574\uFF08\u591A\u534A\u88AB\u622A\u65AD\uFF09" });
+    if (!out) {
+      note({ kind: "interest", ok: false, ms: 0, why: bad || "\u8BFB\u4E0D\u61C2\uFF0C\u91CD\u5199\u4E5F\u6CA1\u8FC7" });
       return null;
     }
-    const choices = o.choices.slice(0, 3).map((c) => ({
-      t: String(c.t || "").slice(0, 24),
-      r: String(c.r || "").slice(0, 90),
-      good: Boolean(c.good)
-    }));
-    const good = choices.filter((c) => c.good);
-    if (good.length !== 1) return null;
-    if (choices.some((c) => !c.t || !c.r)) return null;
-    return {
-      scene: String(o.scene || "").slice(0, 20),
-      text: String(o.text || "").slice(0, 260),
-      ask: String(o.ask || "").slice(0, 60),
-      choices,
-      clue: String(o.clue || "").slice(0, 40),
-      subject: subject || "",
-      lv: lv.lv,
-      arc: normArc(o.arc),
-      source: "ai"
-    };
+    return out;
   }
   var TALK_MOVES = [
     {
@@ -18031,7 +18310,7 @@ ${wrong}
   function voiceWhy() {
     if (!SR) return "\u8FD9\u53F0\u8BBE\u5907/\u6D4F\u89C8\u5668\u6CA1\u6709\u8BED\u97F3\u8BC6\u522B\uFF0C\u5199\u4E0B\u6765\u4E5F\u4E00\u6837\u3002";
     if (typeof window !== "undefined" && window.isSecureContext === false) {
-      return "\u8BED\u97F3\u8981 https \u5730\u5740\u624D\u7ED9\u7528\u3002\u5148\u5199\u5230\u6846\u91CC\uFF0C\u6216\u8005\u8BA9\u5BB6\u957F\u7528 https \u6253\u5F00\u3002";
+      return "\u8BED\u97F3\u8BC6\u522B\u8981\u6C42\u9875\u9762\u662F https \u6216 localhost\uFF1B\u76F4\u63A5\u53CC\u51FB\u6587\u4EF6\u6253\u5F00\uFF08file://\uFF09\u65F6\u6D4F\u89C8\u5668\u4F1A\u7981\u7528\u9EA5\u514B\u98CE\u3002\u53EF\u4EE5\u5148\u5199\u4E0B\u6765\uFF0C\u6216\u7528\u672C\u5730\u670D\u52A1\u5668\u6253\u5F00\u3002";
     }
     return "";
   }
@@ -19052,7 +19331,11 @@ ${wrong}
             send.disabled = false;
           },
           onError: (e) => {
-            live.textContent = e === "denied" ? "\u9EA6\u514B\u98CE\u6CA1\u5F00\u3002\u5230\u8BBE\u7F6E\u91CC\u5141\u8BB8\u4E00\u4E0B\uFF0C\u6216\u8005\u76F4\u63A5\u5199\u4E0B\u6765\u3002" : e === "no-speech" ? "\u6CA1\u542C\u5230\u58F0\u97F3\uFF0C\u518D\u8BD5\u4E00\u6B21\uFF1F" : "\u6CA1\u542C\u6E05\uFF0C\u5199\u4E0B\u6765\u4E5F\u4E00\u6837\u7684\u3002";
+            live.textContent = e === "denied"
+              ? (location.protocol === "file:"
+                ? "\u76F4\u63A5\u53CC\u51FB\u6587\u4EF6\u6253\u5F00\u65F6\uFF0C\u6D4F\u89C8\u5668\u4E0D\u7ED9\u9EA6\u514B\u98CE\u3002\u5148\u5199\u4E0B\u6765\uFF0C\u6216\u7528\u672C\u5730\u670D\u52A1\u5668\u6253\u5F00\u3002"
+                : "\u9EA6\u514B\u98CE\u6CA1\u5F00\u3002\u5230\u8BBE\u7F6E\u91CC\u5141\u8BB8\u4E00\u4E0B\uFF0C\u6216\u8005\u76F4\u63A5\u5199\u4E0B\u6765\u3002")
+              : e === "no-speech" ? "\u6CA1\u542C\u5230\u58F0\u97F3\uFF0C\u518D\u8BD5\u4E00\u6B21\uFF1F" : "\u6CA1\u542C\u6E05\uFF0C\u5199\u4E0B\u6765\u4E5F\u4E00\u6837\u7684\u3002";
           }
         });
         if (!ok) live.textContent = "\u8BED\u97F3\u6682\u65F6\u7528\u4E0D\u4E86\uFF0C\u5199\u4E0B\u6765\u4E5F\u4E00\u6837\u3002";
@@ -20599,7 +20882,8 @@ ${wrong}
       kidNote: stage === 1 ? S.kidNote || "" : "",
       kidPic: stage === 1 ? S.kidPic || null : null,
       avoid: (S.log || []).map((x) => `${x.title}\uFF1A${x.t}`),
-      timeout: opts2.timeout || 6e4
+      timeout: opts2.timeout || 6e4,
+      onText: opts2.onText || null
     });
   }
   async function startStory() {
@@ -20637,7 +20921,7 @@ ${wrong}
     if (!force && PF && PF.key === S.world.key && PF.stage === n && (PF.story || PF.busy)) return;
     const me = { key: S.world.key, stage: n, story: null, busy: true, t0: Date.now() };
     PF = me;
-    fetchChapter(n, prevLines()).then((s) => {
+    fetchChapter(n, prevLines(), { onText: (t) => paintStream(n, t) }).then((s) => {
       if (PF !== me) return;
       me.busy = false;
       me.story = s || null;
@@ -20676,6 +20960,7 @@ ${wrong}
     S.picked = null;
     saveWorld();
     paintAIBody();
+    if (PF && PF.key === S.world.key && PF.stage === n && PF.seen) paintStream(n, PF.seen);
   }
   function landLevel(n, story) {
     if (!story) return;
@@ -20708,7 +20993,7 @@ ${wrong}
     }
     beginLevel(n);
     if (PF && PF.key === S.world.key && PF.stage === n && PF.busy) return;
-    const nx = await fetchChapter(n, prevLines());
+    const nx = await fetchChapter(n, prevLines(), { onText: (t) => paintStream(n, t) });
     if (!nx) {
       const cur = S.ai[n - 1];
       if (cur && cur.writing)
@@ -20742,7 +21027,7 @@ ${wrong}
         </div>
         <div class="bubble is-writing">
           <div class="bubble-npc"><i></i>\u5C3C\u514B</div>
-          <span class="wline"></span><span class="wline w2"></span><span class="wline w3"></span>
+          <span class="wstream"></span><span class="wline"></span><span class="wline w2"></span><span class="wline w3"></span>
         </div>
         <p class="writing-note">\u4ECE\u4F60\u521A\u624D\u90A3\u4E00\u6B65\u5F80\u4E0B\u5199\u2026</p>
       </div>
@@ -20767,6 +21052,25 @@ ${wrong}
       voice: false
     });
     panel2.classList.add("world-panel", "world-imm");
+  }
+  /* 边生成边显示：先给正文，再给选项。
+     孩子不用再盯三条灰线猜「是不是卡住了」。 */
+  function paintStream(idx, t) {
+    if (!t) return;
+    /* 预写时孩子还在上一关，先把已经写出来的部分存在 PF 里，
+       等他点进来再一次性铺上去——这样「等」从一开始就有内容，不是空骨架。 */
+    if (PF && PF.key === S.world.key && PF.stage === idx) PF.seen = t;
+    if (!S.ai || S.ai.length !== idx) return;
+    const cur = S.ai[idx - 1];
+    if (!cur || !cur.writing) return;
+    const el = document.querySelector(".world-imm .wstream");
+    if (!el) return;
+    const had = el.textContent || "";
+    if (t.length <= had.length) return;
+    el.textContent = t;
+    el.classList.add("on");
+    const bb = el.closest(".bubble");
+    if (bb) bb.classList.add("has-text");
   }
   function paintAIBody() {
     const c = S.ai[S.ai.length - 1];
