@@ -7002,6 +7002,12 @@ select.input {
   border-color: color-mix(in srgb, var(--pink) 45%, var(--line));
 }
 
+/* 刚由语音转出来的字：底色浅一点，提醒他这是"待改的话"，不是已经说出去了 */
+.talk-box.is-voice {
+  background: color-mix(in srgb, var(--pink) 5%, #fff);
+  border-color: color-mix(in srgb, var(--pink) 38%, var(--line));
+}
+
 .talk-mic {
   flex: 0 0 auto;
   display: inline-flex;
@@ -22830,7 +22836,7 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
   /* 随时可以结束：收起面板，回兴趣世界主页；这一轮记作已结束 */
   function endChallenge() {
     stopSpeak();
-    micStop(false);
+    micAbort();
     aiStop();
     if (S && S.world) {
       S.done = true;
@@ -23240,7 +23246,7 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
   }
   function paintPicker() {
     stopSpeak();
-    micStop(false);
+    micAbort();
     spokenSig = "";
     clearTimeout(ideaTimer);
     if (S) {
@@ -23269,7 +23275,7 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     mountAward();
   }
   function stepForward({ advance = false } = {}) {
-    micStop(false);
+    micAbort();
     const { world } = S;
     const go2 = advance && S.pendingMove;
     S.prevScene = go2 ? S.scene : null;
@@ -23433,51 +23439,97 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     if (S.aiMode && S.ai.length) paintAIBody();
     else paintChapter();
   }
-  /* ---------------- 语音：说到哪、什么时候发，由孩子决定 ----------------
+  /* ---------------- 语音：只把话转成文字，孩子改好再自己发 ----------------
      Chrome/Edge 一静音就会 onend，不能把 onend 当成"说完了"。
-     这里连续识别 + 手动结束 + 静音 2.6 秒才发；onend 只负责悄悄续上。 */
+     这里连续识别、停下就停；停下来只把话写进输入框，绝不自动发出去——
+     识别错的字由孩子自己改，改好了按「说给尼克」。 */
   var Mic = {
-    state: "idle", rec: null, text: "", interim: "", stop: false, sent: false,
-    n: 0, silence: null, max: null, restart: null, boot: null
+    state: "idle", rec: null, text: "", interim: "", base: "", stop: false,
+    n: 0, silence: null, max: null, restart: null, boot: null, lead: null
   };
-  var MIC_SILENCE = 3000;
+  var MIC_SILENCE = 4200;
   var MIC_MAX = 45000;
+
   function micBtnEl() {
     return document.getElementById("kidMic");
+  }
+  /* 中文接中文不要空出一条缝；英文和数字之间留一格 */
+  function micJoin(a, b) {
+    const x = String(a || "").trim();
+    const y = String(b || "").trim();
+    if (!x) return y;
+    if (!y) return x;
+    return /[\u4e00-\u9fa5，。、！？；：》）」]$/.test(x) && /^[\u4e00-\u9fa5]/.test(y) ? x + y : x + " " + y;
+  }
+  function micFit(box) {
+    if (!box) return;
+    box.style.height = "auto";
+    box.style.height = Math.min(108, box.scrollHeight) + "px";
+  }
+  function micLead(text, stay) {
+    const el = document.getElementById("talkLead");
+    if (!el) return;
+    clearTimeout(Mic.lead);
+    Mic.lead = null;
+    el.textContent = text;
+    if (stay) return;
+    /* 说清楚就退场，别一直占着那一行 */
+    Mic.lead = setTimeout(() => {
+      const now = document.getElementById("talkLead");
+      if (now && Mic.state === "idle") now.textContent = now.dataset.lead || "说说你刚才是怎么想的";
+    }, 7000);
   }
   function micPaint() {
     const b = micBtnEl();
     if (!b) return;
     const label = b.querySelector("span");
-    b.classList.toggle("on", Mic.state === "listening");
-    if (label) label.textContent = Mic.state === "listening" ? "说完了" : Mic.state === "settling" ? "整理…" : "说话";
-    b.setAttribute("aria-label", Mic.state === "listening" ? "正在听，点一下结束并发送" : "点一下开始说话");
-    const leadEl = document.getElementById("talkLead");
-    if (leadEl) {
-      leadEl.textContent = Mic.state === "listening"
-        ? "我在听，慢慢说；说完点一下「说完了」"
-        : leadEl.dataset.lead || "说说你刚才是怎么想的";
-    }
+    const on = Mic.state === "listening";
+    b.classList.toggle("on", on);
+    if (label) label.textContent = on ? "说完了" : "说话";
+    b.setAttribute("aria-label", on ? "正在听，点一下停下（不会自己发出去）" : "点一下，把话转成文字");
+    if (on) micLead("我在听，慢慢说；停一下我就停，不会自己发出去", true);
   }
   function micClear() {
     clearTimeout(Mic.silence); clearTimeout(Mic.max); clearTimeout(Mic.restart); clearTimeout(Mic.boot);
     Mic.silence = Mic.max = Mic.restart = Mic.boot = null;
   }
-  function micStop(send) {
-    /* 手动结束时可能只有临时结果：把它也算进去，别把孩子刚说的吞掉 */
-    const txt = String((Mic.text || "") + " " + (Mic.interim || "")).replace(/\s+/g, " ").trim();
+  /* 离开这一题/收起面板：识别直接丢掉，不往框里写、不提示 */
+  function micAbort() {
+    micClear();
+    clearTimeout(Mic.lead);
+    Mic.lead = null;
+    Mic.stop = true;
+    Mic.state = "idle";
+    Mic.text = "";
     Mic.interim = "";
+    Mic.base = "";
+    try { if (Mic.rec) Mic.rec.stop(); } catch { /* 已经停了 */ }
+    Mic.rec = null;
+  }
+  /* 停下来：把识别到的字接在原有文字后面写进输入框，不发送 */
+  function micStop() {
+    /* 手动停下时可能只剩临时结果：也算进去，别把孩子刚说的吞掉 */
+    const got = micJoin(Mic.text, Mic.interim);
+    const text = micJoin(Mic.base, got);
     micClear();
     Mic.stop = true;
     Mic.state = "idle";
     try { if (Mic.rec) Mic.rec.stop(); } catch { /* 已经停了 */ }
     Mic.rec = null;
-    Mic.sent = true;
+    Mic.text = "";
+    Mic.interim = "";
+    Mic.base = "";
     micPaint();
     const box = document.getElementById("kidInput");
-    if (box && txt) box.value = txt;
-    if (send && txt && !S.pending) setTimeout(() => { if (!S.pending) sendIdea(txt); }, 80);
-    return txt;
+    if (box) {
+      box.value = text;
+      box.classList.toggle("is-voice", !!got);
+      micFit(box);
+    }
+    /* 字还在框里没发出去：提示就一直挂着，直到他自己改完、按发送 */
+    if (got) micLead("转成字了：改掉错的字，再点「说给尼克」", true);
+    else micLead("没听清，再点一次话筒，或者直接打字");
+    return text;
   }
   function micStart() {
     const cant = voiceWhy();
@@ -23489,14 +23541,19 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     }
     stopSpeak();
     micClear();
+    const box = document.getElementById("kidInput");
+    /* 框里已经有的字留着：孩子可以接着说，接在后面，不会被冲掉 */
+    Mic.base = box ? String(box.value || "").replace(/\s+$/, "") : "";
     Mic.text = "";
     Mic.interim = "";
     Mic.stop = false;
-    Mic.sent = false;
     Mic.n = 0;
     Mic.state = "listening";
-    const box = document.getElementById("kidInput");
-    if (box) { box.value = ""; box.placeholder = "我在听，慢慢说…"; }
+    if (box) {
+      box.placeholder = "我在听，慢慢说…";
+      box.classList.remove("is-voice");
+      micFit(box);
+    }
     micPaint();
     const rec = new SR();
     Mic.rec = rec;
@@ -23512,16 +23569,17 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
         if (e.results[i].isFinal) fin += t;
         else mid += t;
       }
-      if (fin) Mic.text = (Mic.text + fin).replace(/\s+/g, " ").trim();
-      Mic.interim = mid.replace(/\s+/g, " ").trim();
+      if (fin) Mic.text = micJoin(Mic.text, fin);
+      Mic.interim = String(mid || "").replace(/\s+/g, " ").trim();
       const b = document.getElementById("kidInput");
       if (b) {
-        b.value = (Mic.text + " " + Mic.interim).replace(/\s+/g, " ").trim();
+        b.value = micJoin(Mic.base, micJoin(Mic.text, Mic.interim));
         b.scrollTop = b.scrollHeight;
       }
       clearTimeout(Mic.silence);
+      /* 停下来了就停识别，把字留在框里；发不发由孩子决定 */
       Mic.silence = setTimeout(() => {
-        if (Mic.state === "listening") micStop(true);
+        if (Mic.state === "listening") micStop();
       }, MIC_SILENCE);
     };
     rec.onerror = (e) => {
@@ -23539,16 +23597,16 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
       if (b) b.placeholder = msg;
     };
     rec.onend = () => {
-      /* 一段识别结束，但孩子还在说：先把这段没定稿的话收下，再悄悄续上，不发送 */
+      /* 一段识别结束，但孩子还在说：先把这段没定稿的话收下，再悄悄续上 */
       if (Mic.state !== "listening" || Mic.stop) return;
       if (Mic.interim) {
-        Mic.text = (Mic.text + " " + Mic.interim).replace(/\s+/g, " ").trim();
+        Mic.text = micJoin(Mic.text, Mic.interim);
         Mic.interim = "";
         const b2 = document.getElementById("kidInput");
-        if (b2) b2.value = Mic.text;
+        if (b2) b2.value = micJoin(Mic.base, Mic.text);
       }
       Mic.n += 1;
-      if (Mic.n > 18) { micStop(true); return; }
+      if (Mic.n > 18) { micStop(); return; }
       Mic.restart = setTimeout(() => {
         if (Mic.state !== "listening" || Mic.stop) return;
         try { rec.start(); } catch { /* 浏览器不允许重启时，等静音计时 */ }
@@ -23564,18 +23622,18 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
       return;
     }
     Mic.max = setTimeout(() => {
-      if (Mic.state === "listening") micStop(true);
+      if (Mic.state === "listening") micStop();
     }, MIC_MAX);
     /* 一直没听到声音：别让孩子对着"我在听"干等 */
     Mic.boot = setTimeout(() => {
-      if (Mic.state === "listening" && !Mic.text) {
-        micStop(false);
+      if (Mic.state === "listening" && !Mic.text && !Mic.interim) {
+        micStop();
         toast("没听到声音，再点一次话筒。");
       }
     }, 9000);
   }
   function micToggle() {
-    if (Mic.state === "listening") micStop(true);
+    if (Mic.state === "listening") micStop();
     else if (Mic.state === "idle") micStart();
   }
 
@@ -23587,7 +23645,8 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     if (kidSend)
       kidSend.addEventListener("click", () => {
         if (S.pending) return;
-        if (Mic.state === "listening") { micStop(true); return; }
+        /* 还在听：先停下来把字落进框里，让他自己看一眼、改一改再发 */
+        if (Mic.state === "listening") { micStop(); return; }
         const val = (document.getElementById("kidInput") || {}).value || "";
         if (!val.trim()) {
           const b = document.getElementById("kidInput");
@@ -23601,15 +23660,22 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
       kidInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
+          if (S.pending) return;
+          if (Mic.state === "listening") { micStop(); return; }
           const val = kidInput.value.trim();
-          if (!val || S.pending) return;
+          if (!val) return;
           stopSpeak();
           sendIdea(val);
         }
       });
+      /* 说着话去点框（想自己改字）：先把话落进来再停，别让识别继续盖掉他打的字 */
+      kidInput.addEventListener("focus", () => {
+        if (Mic.state === "listening") micStop();
+      });
       kidInput.addEventListener("input", () => {
-        kidInput.style.height = "auto";
-        kidInput.style.height = Math.min(108, kidInput.scrollHeight) + "px";
+        /* 自己动手改了字：这就是孩子的话了，不再是"待确认的识别结果" */
+        if (Mic.state !== "listening") kidInput.classList.remove("is-voice");
+        micFit(kidInput);
       });
     }
     root.querySelectorAll("[data-kid]").forEach((btn) => {
