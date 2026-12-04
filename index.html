@@ -6871,6 +6871,214 @@ select.input {
   color: var(--ink-faint);
 }
 
+/* ---------- 每答必讲：解题思路 ---------- */
+.sol-lead {
+  margin: 0 0 2px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink);
+}
+
+.sol-correction {
+  margin: 6px 0 0;
+  font-size: 13.4px;
+  line-height: 1.72;
+  color: var(--ink-1, #3b3733);
+}
+
+.sol-steps {
+  margin: 8px 0 2px;
+  padding: 0;
+  list-style: none;
+  counter-reset: sol;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sol-steps li {
+  position: relative;
+  counter-increment: sol;
+  padding-left: 26px;
+  font-size: 13.8px;
+  line-height: 1.68;
+  color: var(--ink-1, #3b3733);
+}
+
+.sol-steps li::before {
+  content: counter(sol);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid color-mix(in srgb, var(--pink) 40%, transparent);
+  color: var(--pink-deep);
+  font-size: 10.5px;
+  line-height: 17px;
+  text-align: center;
+}
+
+.sol-why {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.62;
+  color: var(--ink-faint);
+}
+
+/* ---------- 对话：跟在尼克追问后面 ---------- */
+.talk-dock {
+  margin-top: 12px;
+  padding: 12px 0 4px;
+  border-top: 1px dashed var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  /* 不再粘底：粘住会盖住「尼克再问一句」，宁可让它顺排在后面 */
+}
+
+.talk-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--ink-faint);
+}
+
+.talk-head #talkLead {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.talk-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--green, #57B894);
+}
+
+.talk-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* 聊得再久，也只让对话自己滚，不把输入框顶出屏幕 */
+  max-height: min(34vh, 280px);
+  overflow-y: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+
+.talk-thread:empty {
+  display: none;
+}
+
+.talk-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 7px;
+}
+
+.talk-box {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 42px;
+  max-height: 108px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--ink);
+  resize: none;
+}
+
+.talk-box:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--pink) 45%, var(--line));
+}
+
+.talk-mic {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 42px;
+  padding: 0 13px;
+  border: 1px solid color-mix(in srgb, var(--pink) 30%, var(--line));
+  border-radius: 13px;
+  background: #fff;
+  color: var(--pink-deep);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.talk-mic svg {
+  width: 15px;
+  height: 15px;
+}
+
+.talk-mic.on {
+  background: var(--pink);
+  border-color: var(--pink);
+  color: #fff;
+  animation: micPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes micPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(240, 131, 155, 0.34); }
+  50% { box-shadow: 0 0 0 7px rgba(240, 131, 155, 0); }
+}
+
+.talk-send {
+  flex: 0 0 auto;
+  height: 42px;
+  padding: 0 15px;
+  border: 0;
+  border-radius: 13px;
+  background: var(--pink);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.talk-send:disabled {
+  opacity: 0.5;
+}
+
+.talk-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-faint);
+}
+
+.talk-pic {
+  flex: 0 0 auto;
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 11px;
+  color: var(--pink-deep);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 输入区在滚动区里：底下多留一点，最后一行不会被切掉 */
+.world-imm .world-body {
+  padding-bottom: 26px;
+  scroll-padding-bottom: 26px;
+}
+
 /* 选完之后舞台让位：孩子要看的是结果和追问，不是图 */
 .world:not(.is-imm) .is-answered .stage,
 .world.is-answered:not(.is-imm) .stage {
@@ -14979,26 +15187,41 @@ ${stage === 1 && !arc
     choices = [],
     turn = 1,
     level = 3,
+    deep = "",
+    pickedLabel = "",
+    pickedText = "",
+    pickedOk = null,
+    correctText = "",
+    point = "",
+    steps = [],
+    why = "",
     timeout = 45e3
   } = {}) {
     const p = loadProfile();
     const used = new Set(moves.filter(Boolean));
     const pickMove = TALK_MOVES.find((m) => !used.has(m.key)) || TALK_MOVES[(Math.max(1, turn) - 1) % TALK_MOVES.length];
-    const sys = `\u4F60\u662F\u300C\u5E03\u8C37\u8001\u5E08\u300D\uFF0C\u4E00\u4F4D\u77E5\u8BC6\u5F88\u6742\u3001\u597D\u5947\u5FC3\u5F88\u91CD\u7684\u8001\u5E08\uFF0C\u6B63\u5728\u966A\u300C${p.child.name}\u300D\uFF08${p.child.age} \u5C81\uFF0C${p.child.grade}${p.child.term}\uFF09\u8D70\u4E00\u6BB5\u4ED6\u81EA\u5DF1\u9009\u8DEF\u7684\u6545\u4E8B\u3002
+    const sys = `\u4F60\u662F\u300C\u5C3C\u514B\u300D\uFF0C\u4E00\u4F4D\u77E5\u8BC6\u5F88\u6742\u3001\u597D\u5947\u5FC3\u5F88\u91CD\u7684\u8001\u5E08\uFF0C\u6B63\u5728\u966A\u300C${p.child.name}\u300D\uFF08${p.child.age} \u5C81\uFF0C${p.child.grade}${p.child.term}\uFF09\u8D70\u4E00\u6BB5\u4ED6\u81EA\u5DF1\u9009\u8DEF\u7684\u6545\u4E8B\u3002
 
 \u3010\u6545\u4E8B\u3011${world || "\u4E00\u6BB5\u63A2\u9669"}${scene ? "\uFF0C\u73B0\u5728\u8D70\u5230\u300C" + scene + "\u300D" : ""}
 ${chapter ? "\u3010\u773C\u524D\u8FD9\u4E00\u5173\u3011" + chapter : ""}
 ${choices.length ? "\u3010\u4ED6\u9762\u524D\u53EF\u4EE5\u9009\u7684\u8DEF\u3011" + choices.map((t2, i) => `${"ABC"[i]}. ${t2}`).join("\uFF1B") : ""}
+${pickedLabel ? `\u3010\u4ED6\u9009\u4E86\u3011${pickedLabel}. ${pickedText}\uFF08${pickedOk ? "\u9009\u5BF9\u4E86" : "\u9009\u9519\u4E86"}\uFF09\uFF1B\u6B63\u786E\u7B54\u6848\u662F\u300C${correctText}\u300D` : ""}
+${deep ? `\u3010\u5C3C\u514B\u518D\u95EE\u4E00\u53E5\u3011${deep}` : ""}
+${steps && steps.length ? `\u3010\u8FD9\u9898\u7684\u89E3\u9898\u6B65\u9AA4\u3011${steps.join("\uFF1B")}` : ""}
+${why ? `\u3010\u5173\u952E\u5224\u65AD\u3011${why}` : ""}
+${point ? `\u3010\u77E5\u8BC6\u70B9\u3011${point}` : ""}
 ${p.child.interests ? "\u3010\u4ED6\u5E73\u65F6\u559C\u6B22\u3011" + String(p.child.interests).slice(0, 80) : ""}
 \u3010\u4ED6\u7684\u6C34\u5E73\u3011\u8FD9\u4E2A\u4E16\u754C\u7684\u96BE\u5EA6\u5728\u7B2C ${level} \u6863\uFF08\u5171 6 \u6863\uFF09\uFF0C\u8BF4\u8BDD\u8981\u5408\u4ED6\u7684\u5E74\u7EAA\u3002
 
 \u8FD9\u662F\u7B2C ${turn} \u53E5\u5BF9\u8BDD\u3002\u5B69\u5B50\u521A\u8BF4\uFF1A\u300C${text}\u300D
 
-\u3010\u8FD9\u4E00\u53E5\u8BF7\u7528\u300C${pickMove.key}\u300D\u7684\u65B9\u5F0F\u63A5\u3011
+\u3010\u8FD9\u4E00\u53E5\u600E\u4E48\u63A5\u3011
+${deep ? `\u5B69\u5B50\u8FD9\u53E5\u8BDD\u9ED8\u8BA4\u662F\u5728\u56DE\u7B54\u300C${deep}\u300D\uFF0C\u4E0D\u662F\u91CD\u65B0\u505A\u4E09\u9009\u4E00\u3002\u5148\u5224\u65AD\u4ED6\u6709\u6CA1\u6709\u63A5\u4F4F\u8FD9\u4E00\u95EE\uFF1A\u7B54\u5BF9\u4E86\u5C31\u80AF\u5B9A\u4ED6\u5177\u4F53\u7B97\u5BF9/\u60F3\u5BF9\u7684\u90A3\u4E00\u6B65\uFF0C\u518D\u8FFD\u4E00\u5C42\uFF1B\u7B54\u504F\u4E86\u5C31\u70B9\u51FA\u504F\u5728\u54EA\u4E00\u70B9\uFF0C\u7ED9\u4E00\u4E2A\u5C0F\u63D0\u793A\uFF0C\u4E0D\u8981\u628A\u539F\u9898\u9009\u9879\u5224\u9519\u3002` : "\u5B69\u5B50\u8FD9\u53E5\u8BDD\u662F\u968F\u53E3\u8BF4\u7684\u60F3\u6CD5\uFF0C\u63A5\u7740\u4ED6\u7684\u610F\u601D\u5F80\u4E0B\u8D70\u3002"}
+\u3010\u8FD9\u4E00\u53E5\u7528\u300C${pickMove.key}\u300D\u7684\u65B9\u5F0F\u63A5\u3011
 1. \u5148\u7528\u4ED6\u81EA\u5DF1\u7684\u8BCD\u70B9\u51FA\u4F60\u542C\u5230\u4E86\u4EC0\u4E48\uFF08\u4E0D\u8981"\u5F88\u68D2""\u771F\u806A\u660E"\u8FD9\u7C7B\u7A7A\u5938\uFF0C\u4E5F\u4E0D\u8981\u590D\u8FF0\u6574\u53E5\uFF09\u3002
 2. \u518D\u6309\u8FD9\u4E2A\u65B9\u5F0F\u5F80\u4E0B\u8D70\uFF1A${pickMove.how}
 3. 40\u201370 \u4E2A\u5B57\uFF0C\u53E3\u8BED\uFF0C\u50CF\u5F53\u9762\u8BF4\u8BDD\uFF1B\u6700\u591A\u95EE\u4E00\u4E2A\u95EE\u9898\u3002
-4. \u4E0D\u5224\u5BF9\u9519\u3002\u53EF\u4EE5\u4E0D\u540C\u610F\uFF0C\u4F46\u8981\u7ED9\u4ED6\u7406\u7531\u3002
+4. \u5728\u8FFD\u95EE\u4E0A\u53EF\u4EE5\u8BF4\u300C\u8FD9\u4E00\u6B65\u5BF9\u4E86\u300D\u6216\u300C\u8FD9\u4E00\u6B65\u5DEE\u4E00\u70B9\u300D\uFF0C\u4F46\u4E0D\u8981\u7ED9\u6574\u9898\u6253\u5206\uFF1B\u4E0D\u540C\u610F\u4ED6\u8981\u7ED9\u7406\u7531\u3002
 5. \u5982\u679C\u4ED6\u7684\u60F3\u6CD5\u660E\u663E\u8D70\u4E0D\u901A\uFF0C\u76F4\u63A5\u8BF4\u51FA\u4F1A\u5361\u5728\u54EA\uFF0C\u518D\u7ED9\u4E00\u6761\u80FD\u8D70\u7684\u8DEF\u3002
 6. \u4E0D\u8981 markdown\u3001\u4E0D\u8981\u8868\u60C5\u7B26\u53F7\u3001\u4E0D\u8981"\u4F5C\u4E3A\u4E00\u4E2A AI"\u8FD9\u79CD\u8BDD\u3002`;
     const msgs = [{ role: "system", content: sys }];
@@ -15015,7 +15238,7 @@ ${p.child.interests ? "\u3010\u4ED6\u5E73\u65F6\u559C\u6B22\u3011" + String(p.ch
     return { text: clean3.slice(0, 140), move: pickMove.key };
   }
   async function reviewArt(image, { world = "", note: note2 = "" } = {}) {
-    const sys = `\u4F60\u662F\u300C\u5E03\u8C37\u8001\u5E08\u300D\u3002\u5B69\u5B50\u4E0A\u4F20\u4E86\u4E00\u5F20\u81EA\u5DF1\u753B\u7684\u6216\u62CD\u7684\u4E1C\u897F${world ? `\uFF0C\u6B63\u5728\u73A9\u300C${world}\u300D\u8FD9\u4E2A\u6545\u4E8B` : ""}\u3002
+    const sys = `\u4F60\u662F\u300C\u5C3C\u514B\u300D\u3002\u5B69\u5B50\u4E0A\u4F20\u4E86\u4E00\u5F20\u81EA\u5DF1\u753B\u7684\u6216\u62CD\u7684\u4E1C\u897F${world ? `\uFF0C\u6B63\u5728\u73A9\u300C${world}\u300D\u8FD9\u4E2A\u6545\u4E8B` : ""}\u3002
 \u8981\u6C42\uFF1A
 1. \u5148\u5177\u4F53\u8BF4\u51FA\u753B\u9762\u91CC\u771F\u5B9E\u5B58\u5728\u7684\u4E1C\u897F\uFF08\u5F62\u72B6\u3001\u989C\u8272\u3001\u4F4D\u7F6E\u3001\u6570\u91CF\uFF09\uFF0C\u4E0D\u8981\u7A7A\u5938\u3002
 2. \u518D\u8BF4\u4E00\u53E5\u53EF\u4EE5\u5F80\u4E0B\u8BD5\u7684\u65B9\u5411\uFF0C\u50CF\u63D0\u95EE\uFF0C\u4E0D\u8981\u66FF\u4ED6\u6539\u753B\u3002
@@ -21554,6 +21777,149 @@ ${wrong}
   }
   var stepToLevel = (step) => Math.min(10, Math.max(1, Math.round((Number(step) || 1) * 2)));
   var clamp2 = (n, lo, hi) => Math.min(hi, Math.max(lo, Number(n) || lo));
+
+  /* ================= 难度：掌握度平滑 + 防抖 =================
+     一次对错不再直接 ±1 档。每题先更新掌握度（0-1），
+     再由「掌握度 + 最近 5 题 + 连对/连错 + 冷却」决定下一题档位。
+     floor（家长设定）和 capStep（年级封顶）是硬边界，任何情况都不越过。 */
+  var DIFF_WINDOW = 5;
+  var LEVEL_MASTERY = [0, 0.10, 0.275, 0.425, 0.575, 0.725, 0.90];
+  function levelToMastery(lv) {
+    return LEVEL_MASTERY[Math.round(clamp2(lv, 1, 6))];
+  }
+  function masteryToLevel(m) {
+    const v = clamp2(m, 0, 1);
+    if (v < 0.20) return 1;
+    if (v < 0.35) return 2;
+    if (v < 0.50) return 3;
+    if (v < 0.65) return 4;
+    if (v < 0.80) return 5;
+    return 6;
+  }
+  function diffState() {
+    S.mastery = S.mastery || {};
+    S.diffHist = S.diffHist || {};
+    S.cool = S.cool || {};
+    S.pointMiss = S.pointMiss || {};
+    S.subLevel = S.subLevel || {};
+    S.streak = S.streak || {};
+  }
+  function diffGet(sub, floor, cap) {
+    diffState();
+    const lo = clamp2(floor, 1, STEP_MAX);
+    const hi = clamp2(cap, lo, STEP_MAX);
+    if (typeof S.mastery[sub] !== "number") S.mastery[sub] = levelToMastery(S.subLevel[sub] || lo);
+    if (!Array.isArray(S.diffHist[sub])) S.diffHist[sub] = [];
+    if (!S.pointMiss[sub] || typeof S.pointMiss[sub] !== "object") S.pointMiss[sub] = {};
+    if (typeof S.cool[sub] !== "number") S.cool[sub] = 0;
+    S.subLevel[sub] = clamp2(S.subLevel[sub] || lo, lo, hi);
+    return { mastery: S.mastery[sub], level: S.subLevel[sub], hist: S.diffHist[sub], cool: S.cool[sub], lo, hi };
+  }
+  /* 答错时从选项解释里猜错误类型，喂给下一题的提示词 */
+  function guessErrorType(r, ok) {
+    if (ok) return "";
+    const t = String(r || "");
+    if (/单位|换算|米|厘米|千克|分钟|小时/.test(t)) return "单位没换算";
+    if (/相加|相减|加|减|乘|除/.test(t)) return "运算选错";
+    if (/看漏|条件|少看|多数|少数/.test(t)) return "条件看漏";
+    if (/反|因果|顺序/.test(t)) return "因果弄反";
+    if (/拼写|字母|词/.test(t)) return "词形记错";
+    return "没抓住关键条件";
+  }
+  function diffAnswer(input) {
+    const st = diffGet(input.sub, input.floor, input.cap);
+    const ok = !!input.ok;
+    const sec = Math.max(0, Number(input.seconds) || 0);
+    const hint = !!input.usedHint;
+    const point = String(input.point || "");
+    let ev;
+    if (ok) {
+      ev = hint ? 0.045 : 0.09;
+      if (sec > 0 && sec < 3) ev *= 0.55;      /* 秒选：证据弱一点，可能是蒙的 */
+      else if (sec > 90) ev *= 0.80;
+    } else {
+      ev = sec > 0 && sec < 2 ? -0.035 : -0.10; /* 秒错：多半没读题，不重罚 */
+      if (hint) ev *= 0.80;
+    }
+    /* 越靠近 0.5 越敏感；两端更保守，避免一题定生死 */
+    const old = st.mastery;
+    const w = 0.75 + (1 - Math.abs(old - 0.5) * 2) * 0.25;
+    const m = clamp2(old + ev * w, 0, 1);
+    st.hist.push({ ok, hint, sec, level: st.level, point, err: String(input.errorType || ""), ts: Date.now() });
+    if (st.hist.length > DIFF_WINDOW) st.hist.shift();
+    if (ok) {
+      S.streak[input.sub] = (Number(S.streak[input.sub]) || 0) + 1;
+      if (point) S.pointMiss[input.sub][point] = 0;
+    } else {
+      S.streak[input.sub] = 0;
+      if (point) S.pointMiss[input.sub][point] = (Number(S.pointMiss[input.sub][point]) || 0) + 1;
+    }
+    S.mastery[input.sub] = m;
+    S.cool[input.sub] = Math.max(0, st.cool - 1);
+    return { mastery: m, level: st.level, streak: S.streak[input.sub] };
+  }
+  function diffPick(input) {
+    const st = diffGet(input.sub, input.floor, input.cap);
+    const hist = st.hist;
+    const last = hist.length ? hist[hist.length - 1] : null;
+    let correctN = 0;
+    hist.forEach((x) => { if (x.ok) correctN += 1; });
+    const acc = hist.length ? correctN / hist.length : 0.5;
+    const streak = Number(S.streak[input.sub]) || 0;
+    const samePoint = last && last.point ? Number(S.pointMiss[input.sub][last.point]) || 0 : 0;
+    const target = masteryToLevel(S.mastery[input.sub]);
+    let next = st.level;
+    let moved = "none";
+    if (last && !last.ok && (samePoint >= 2 || (hist.length >= 3 && acc <= 0.4))) {
+      if (st.cool === 0 && st.level > st.lo) {
+        next = st.level - 1;
+        moved = "down";
+        S.cool[input.sub] = 2;
+      } else {
+        moved = st.level <= st.lo ? "floor" : "cool";
+      }
+    } else if (st.cool === 0 && streak >= 3 && hist.length >= 3 && acc >= 0.8 && target > st.level) {
+      next = st.level + 1;
+      moved = "up";
+    } else if (st.cool === 0 && hist.length >= 4 && acc <= 0.4 && target < st.level) {
+      next = st.level - 1;
+      moved = "down";
+    }
+    next = clamp2(next, st.lo, st.hi);
+    S.subLevel[input.sub] = next;
+    S.level = next;
+    return { step: next, moved, accuracy: acc, mastery: S.mastery[input.sub], expand: diffExpand(input.sub) };
+  }
+  /* 连对 3 题、最近 5 题至少 4 对，才允许把知识面铺开 */
+  function diffExpand(sub) {
+    diffState();
+    const h = S.diffHist[sub] || [];
+    let n = 0;
+    h.forEach((x) => { if (x.ok) n += 1; });
+    return h.length >= 4 && n / h.length >= 0.8 && (Number(S.streak[sub]) || 0) >= 3;
+  }
+  function diffRecentText(sub) {
+    diffState();
+    const h = S.diffHist[sub] || [];
+    if (!h.length) return "（这是这一科的第一题）";
+    return h.map((x) => `${x.ok ? "对" : "错"}${x.hint ? "·用了提示" : ""}${x.err ? "·" + x.err : ""}${x.point ? "（" + x.point + "）" : ""}`).join("；");
+  }
+  function diffStrategy(sub, floor) {
+    diffState();
+    const h = S.diffHist[sub] || [];
+    const last = h.length ? h[h.length - 1] : null;
+    const justDown = (S.cool[sub] || 0) > 0 && S.subLevel[sub] <= floor;
+    if (!h.length) return "第一题，按当前档稳稳出，先看孩子怎么答。";
+    if (last && !last.ok) {
+      const miss = last.point ? `“${last.point}”` : "刚才那个知识点";
+      return `最近一题错了（${last.err || "没抓住关键"}）。下一题仍然考${miss}，换一个情境、把数字或步骤变小一点，并保留同一个易错点，让孩子把这一步重新走对；不要直接跳到别的知识点。`;
+    }
+    if (diffExpand(sub)) {
+      return "孩子连对 3 题以上、最近 5 题至少 4 对：可以适度扩面——同单元换一个相邻知识点，或加一步推理，让他把学到的东西用出去；仍然不许超出本册。";
+    }
+    if (justDown) return "刚降过档：这一题先回到更小的数字、更短的步骤，帮他稳稳答对一题，不要马上再升。";
+    return "按当前档出题；可以比上一题多一个小变化（换个问法或换个情境），但难度不要跳。";
+  }
   function nextStep({ step, streak = 0, ok, floor = 1 }) {
     const cur = clamp2(step, floor, STEP_MAX);
     if (ok) return { step: Math.min(STEP_MAX, cur + 1), streak: 0, moved: "up" };
@@ -21616,12 +21982,159 @@ ${wrong}
     return { names: names.slice(0, 8), at: names[at] || "" };
   }
 
+  /* ================= 情景轮换：把「这一幕」交给代码，把「怎么写活」交给模型 =================
+     只给世界名和一句 setting 时，模型会退回最高概率的安全模板（"××世界里……"）。
+     所以地点+手边物件、镜头切入、这一场的麻烦，三样由本地池子轮换指定；
+     模型只负责把这一幕写成一个有画面的小事故，不再自己找场景。 */
+  var SPICE = {
+    sea: {
+      spots: [
+        "沉船货舱·半开的木箱", "热泉喷口·结着白霜的取样管", "鲸骨旁·缠着旧绳的骨头",
+        "珊瑚礁缝·一面小镜子", "海沟边缘·指针乱跳的压力表", "水母群·一盏快没电的灯",
+        "海底火山口·烫手的温度计", "废弃渔网·缠住的螺旋桨", "冰下海面·冻住的取样瓶",
+        "潜水器舱内·漏水的水槽", "黑烟囱·咕嘟冒泡的取样管", "沙坡背风面·一串新脚印"
+      ],
+      lenses: [
+        "从一张被水泡皱的纸条切入", "从对讲机里断断续续的半句话切入", "从仪表盘突然变红切入",
+        "从尼克的一声惊呼切入", "从手里拧到一半卡住的阀门切入", "从一段只录到一半的声音切入",
+        "从两个人争一个数切入", "从头顶忽然响起的倒计时切入", "从一件本来不该在这里的东西切入（一只玻璃瓶、一把钥匙）"
+      ],
+      tensions: [
+        "氧气只够撑 20 分钟", "备用灯只能再亮一盏", "舱门 3 分钟后自动反锁", "取样瓶只剩一个空位",
+        "上浮前必须扔掉一部分重量", "尼克把两个数记混了", "只能带走一样东西", "回去的路被落石堵了一半"
+      ]
+    },
+    space: {
+      spots: [
+        "货运舱·没绑住的箱子", "舷窗边·结了一层霜的玻璃", "太阳能板外·松动的螺丝",
+        "太空农场·长歪的豆苗", "对接舱·闪红灯的接口", "观测台·慢慢转的星图",
+        "返回舱·只剩一格的电池", "睡眠舱·飘走的睡袋", "通信舱·延迟的讯号",
+        "月球基地门口·半掩的舱门", "火星车旁·沾满红土的轮子", "水箱边·鼓成球的水滴"
+      ],
+      lenses: [
+        "从一句迟到了二十分钟的回话切入", "从舱内突然安静下来切入", "从尼克飘走时抓住的一根绳子切入",
+        "从屏幕上跳出的一个数字切入", "从一袋水自己鼓成球切入", "从手里没拿稳的扳手切入",
+        "从两个人的作息表对不上切入", "从警报响了一声又停切入"
+      ],
+      tensions: [
+        "氧气只剩 8 分钟", "电池只够点一次火", "回话要等 20 分钟才到", "只能带 3 公斤回地球",
+        "水循环停了", "舱内温度每分钟降一度", "一个人还留在舱外", "食物只剩两袋"
+      ]
+    },
+    dino: {
+      spots: [
+        "河滩泥地·一串新脚印", "蕨类林边·半埋的蛋壳", "火山脚下·还烫手的石头",
+        "琥珀树下·粘住的小虫", "恐龙巢穴·少了一颗蛋", "沼泽边·咕嘟冒泡的泥坑",
+        "骨架旁·断掉的一颗牙", "岩壁下·刻满划痕的石头", "河谷·冲下来的大树干",
+        "山顶·能看见整片平原", "灰堆里·还温着的羽毛", "水边·被踩塌的芦苇"
+      ],
+      lenses: [
+        "从尼克踩到一件硬东西切入", "从远处传来的一声闷响切入", "从地上多出来的一串脚印切入",
+        "从手里那颗牙的形状切入", "从天空忽然暗下来切入", "从两个人对脚印大小的争论切入",
+        "从一片还没凉透的灰切入", "从一只不敢靠近的小动物切入"
+      ],
+      tensions: [
+        "灰越落越厚，路快没了", "天在一小时后全黑", "只能带走一样东西", "回去的脚印正在被灰盖住",
+        "水只够喝到明天", "火山那边又开始冒烟", "尼克怕得走不动", "洞口只容一个人钻进去"
+      ]
+    },
+    forest: {
+      spots: [
+        "老树根下·搬家的蚂蚁", "腐木背面·白色的菌丝", "溪边石缝·卡住的叶子",
+        "树冠层·漏下来的光斑", "竹林深处·断掉的竹节", "蜂巢下·掉落的蜂蜡",
+        "落叶堆里·半张湿地图", "林间空地·被压弯的草", "山脊上·能看见整片林子",
+        "蘑菇圈·围成一个圆", "倒下的树干·长满小苗", "水洼边·浮着三片叶子"
+      ],
+      lenses: [
+        "从尼克掀开一块腐木切入", "从头顶落下一滴水切入", "从地上多出来的一行小脚印切入",
+        "从一张被雨泡软的纸切入", "从林子里忽然安静下来切入", "从两个人数的虫子对不上切入",
+        "从一株长歪的小苗切入", "从远处的雷声切入"
+      ],
+      tensions: [
+        "天要下雨了，只剩半小时", "只带得动一样东西", "回去的路被倒下的树挡住了",
+        "水壶只剩半壶", "太阳一落就看不见了", "尼克把数报错了一次", "这片蘑菇不能碰",
+        "再走十分钟就天黑了"
+      ]
+    }
+  };
+  var SPICE_DEFAULT = {
+    spots: ["入口处·半开的门", "最高处·能看见很远", "角落里·落了灰的箱子", "水边·一排新脚印"],
+    lenses: ["从一件不该出现在这里的东西切入", "从一句没说完的话切入", "从突然响起来的声音切入", "从两个人争一个数切入"],
+    tensions: ["时间不够了", "只能带走一样东西", "回去的路被挡住了一半", "有人把数记错了"]
+  };
+
+  function spiceOf(key) {
+    return SPICE[key] || SPICE_DEFAULT;
+  }
+
+  /* 轮换取一项：同一个位置连着用两次的概率降到最低（按这一轮的出题序号推进） */
+  function spicePick(list, n, avoid) {
+    if (!list || !list.length) return "";
+    const len = list.length;
+    for (let k = 0; k < len; k++) {
+      const v = list[(n + k) % len];
+      if (!avoid || avoid.indexOf(v) < 0) return v;
+    }
+    return list[n % len];
+  }
+
+  function aiOpen(text) {
+    return String(text || "").replace(/^[\s“”"'「」『』（(]+/, "").replace(/[\s，。！？、；：,.?!;:]/g, "").slice(0, 12);
+  }
+
+  /* 开头审一遍：点了世界名、或是和前面某一题撞了前 8 个字，都算没换 */
+  /* 读书时最刺眼的几套话：只露头就重写，藏在正文中间就提醒一次 */
+  var CLICHE = ["探照灯照见", "探照灯外", "探照灯扫", "一片漆黑", "一片黑", "突然发现一个神秘"];
+
+  function aiCliche(text) {
+    const t = String(text || "");
+    for (const w of CLICHE) if (t.indexOf(w) >= 0) return w;
+    return "";
+  }
+
+  function aiOpenBad(text, worldName, hist) {
+    const t = String(text || "").replace(/^\s+/, "");
+    const head = t.slice(0, 18);
+    if (worldName && (head.indexOf(worldName) >= 0 || /^在?.{0,6}(世界|秘境|王国)里/.test(t))) {
+      return "开头又点了世界名";
+    }
+    if (head.indexOf("探照灯") >= 0 || head.indexOf("一片黑") >= 0) {
+      return "开头又是拿探照灯/黑暗起头";
+    }
+    const mine = aiOpen(t).slice(0, 8);
+    if (mine.length < 4) return "";
+    for (const h of hist || []) {
+      const other = aiOpen(h.text).slice(0, 8);
+      if (other.length >= 4 && (other === mine || other.slice(0, 6) === mine.slice(0, 6))) {
+        return `开头和「${String(h.text || "").slice(0, 12)}…」撞了`;
+      }
+    }
+    return "";
+  }
+
   function aiMeta(sub) {
     const p = loadProfile();
     const grade = p.child.grade;
     const term = p.child.term;
     const floor = floorStep(grade);
     const lv = Math.min(STEP_MAX, Math.max(floor, Number(S.subLevel[sub]) || floor));
+    /* 这一幕的三样：地点、镜头、麻烦。按出题序号往前轮，避开最近用过的地点。 */
+    const pool = spiceOf(S.world.key);
+    const gen = Math.max(0, Number(S.gen) || 0);
+    const hist = AIQ.hist || [];
+    const usedSpots = hist.slice(-3).map((h) => h.spot).filter(Boolean);
+    const spot = spicePick(pool.spots, gen, usedSpots);
+    const lens = spicePick(pool.lenses, gen + 4, []);
+    const tension = spicePick(pool.tensions, gen + 7, []);
+    /* 上一题答对后留下的活扣：下一题从这里接着往下 */
+    const last = hist[hist.length - 1];
+    const prevClue = last && last.clue ? String(last.clue).slice(0, 30) : "";
+    /* 最近考过的知识点：连着考第二遍就不算换题 */
+    const banned = [];
+    hist.slice(-4).forEach((h) => {
+      const pt = String(h.point || "").trim();
+      if (pt && banned.indexOf(pt) < 0) banned.push(pt);
+    });
     return {
       world: S.world.key,
       worldName: S.world.name,
@@ -21632,9 +22145,20 @@ ${wrong}
       subject: sub,
       level: lv,
       floor,
-      expand: Number(S.right) >= 2,
+      cap: QGEN.capStep(grade),
+      expand: diffExpand(sub),
+      mastery: S.mastery && typeof S.mastery[sub] === "number" ? S.mastery[sub] : levelToMastery(lv),
+      recent: diffRecentText(sub),
+      strategy: diffStrategy(sub, floor),
+      justDown: Boolean(S.cool && S.cool[sub] > 0),
       qn: Number(S.qn) + 1,
-      round: Number(S.round) || 1
+      round: Number(S.round) || 1,
+      gen,
+      spot,
+      lens,
+      tension,
+      prevClue,
+      banned
     };
   }
 
@@ -21645,43 +22169,65 @@ ${wrong}
     const unitLine = units.names.length
       ? units.names.map((x) => "- " + x).join("\n")
       : "- （按本册常见内容，不得超纲）";
-    const atLine = units.at ? `\n孩子在本册已经学到【${units.at}】，题目优先落在这一单元及之前。` : "";
+    const atLine = units.at ? `\n孩子已经学到【${units.at}】，知识点优先落在这一单元及之前。` : "";
     const rec = recent && recent.length
-      ? recent.map((x) => `- [${SUBJECT_NAME2[x.subject] || ""}] ${x.ask}（知识点：${x.point || "未标注"}）`).join("\n")
-      : "- （这是第一题）";
+      ? recent.slice(-6).map((x) => `- [${SUBJECT_NAME2[x.subject] || ""}]${x.scene ? "【" + x.scene + "】" : ""}${String(x.text || "").slice(0, 22)}……问：${x.ask}`).join("\n")
+      : "- （这是第一题，没有可重复的东西）";
     const grow = meta.expand
-      ? "他已经连着答对了几题、兴趣正浓：可以把知识面稍微铺开一点——同一个知识点换一个更绕的情境，或者让这题顺手用到另一门学科的知识（数学里藏着测量，科学里藏着比较），但主线仍只考这一门。"
+      ? "他已经连着答对了几题、兴趣正浓：可以把知识面铺开一点——同一个知识点换一个更绕的情境，或者顺手用到另一门学科的知识，但主线仍只考这一门。"
       : "按这一档稳稳出题，不要跳档。";
-    return `你在一座叫「${meta.worldName}」的探索世界里，给一个孩子现场出一道选择题。${meta.setting ? "\n这个世界的样子：" + meta.setting : ""}
+    const prev = meta.prevClue
+      ? `上一题留下的动静：「${meta.prevClue}」——这一题从这里接着往下。`
+      : "这是这一轮第一题：直接从现在这一幕开始，不要先介绍世界长什么样，也不要复述环境。";
+    const banned = meta.banned && meta.banned.length ? meta.banned.join("、") : "（暂时没有）";
+    const who = meta.qn <= 1 ? "刚进这个世界" : `这一轮第 ${meta.qn} 题`;
+    return `你是「${meta.worldName}」这一关的编剧，也是孩子的${nm}老师。孩子九岁，${meta.grade}${meta.term}，教材${meta.book}，${who}。
+世界底色：${meta.setting || meta.worldName}
 
-【孩子】${meta.grade}${meta.term}，教材是${meta.book}。这一题只考【${nm}】。
-【难度】${lv}
-【本册范围】知识点只能从下面这些单元里挑，超出一点都算超纲：
+【这一幕按下面写，不要自己换】
+- 地点与手边的物件：${meta.spot}（这些东西必须是解题要用的条件或工具，不许只用来烘托气氛）
+- 镜头从这儿开始：${meta.lens}（这是给你的取景方向，别把这句原话写进正文）
+- 这一幕的麻烦：${meta.tension}（麻烦要直接变成本题的问题，不要另起一件不相干的事）
+- ${prev}
+
+【只能考这些】
+学科只考【${nm}】。知识点必须落在下面这些单元里，超一点都算超纲：
 ${unitLine}${atLine}
-【家长设定】这一科的起点是第 ${meta.floor} 档，任何时候都不能低于它。当前第 ${meta.level} 档。
-【表现】${grow}
+最近几题已经考过，不要连着再考：${banned}
+难度第 ${meta.level} 档（家长定的下限 ${meta.floor}，这个年级封顶 ${meta.cap}）：${lv}
+掌握度 ${Math.round((Number(meta.mastery) || 0) * 100)}%，最近表现：${meta.recent}
+${meta.strategy}${grow}
 
-【最近出过的题】不要重复它们的情境、知识点和解题步骤：
+【最近出过的题】开头、情境、数字结构都不许重复：
 ${rec}
 
 写法（一条不合就重写）：
-1. 正文写 1-2 句、不超过 100 字。要写清"在哪儿、看见什么、发生了什么"，把解题要用的数字和条件写全，别让孩子靠猜。这件事必须发生在「${meta.worldName}」这个世界里，第一句就交代所在地，不要跳到车站、教室这类别的场景。
-2. 提问不超过 35 字，只问一件事，只有一个问号。
-3. 三个选项里正好一个是对的。另外两个要像孩子真会犯的错：单位没换、条件看漏、多算一步、因果弄反。不要瞎编凑数，也不要用"都不是""以上都不对""跟这个无关"这类兜底选项——每个选项都得是这道题的答案。
-4. 每个选项都配一句解释，40 字以内，说清这个选项为什么对、或者错在哪一步。
-5. 三个选项句式一致、长短接近，看不出哪个更像标准答案。
-6. 一题只考一个知识点；答这题只需要本关给出的信息和本册学过的东西。
-7. 要有点意思：让孩子比一比、想一想、找线索，而不是背定义或套公式。
-7.1 再写一句追问（deep，40 字内），答对之后才会问出来：换一个角度，或者多给一个条件，让孩子再想一步。
-8. ${meta.subject === "english" ? "选项用英文写，正文可以用中文交代情境。" : "用孩子这个年龄读得懂的口语，不要书面语和长定语。"}
-9. 时间要写全：用「小时」「分钟」「秒」，不要写成「1 时」「2 分」这种。数字前后的单位都要有；题干用阿拉伯数字，选项也统一用阿拉伯数字，不要一个写 8:30、一个写两小时四十分钟。
-10. 只输出 JSON，不要 markdown，不要任何解释文字。
+1. 正文 2-4 句、不超过 110 字。第一句就按上面那个取景方向写起：谁在做什么、碰到了什么；不要出现「从……切入」「镜头」这类写作术语。宁可多写一句，也别写成电报——每句都要有主语和动作，能直接念给孩子听。正文任何位置都不许出现「${meta.worldName}里」「探照灯照见」「探照灯外」「探照灯扫」「一片漆黑」「一片黑」「突然发现一个神秘」，也不要先介绍这个世界。
+1.1 出场的人只有两个：尼克和你（孩子就叫「你」，不要给他起名字）。可以有动物、机器、广播里的声音，但不要再造有名字的陌生人；要写「两个人争」，就是尼克和你争。
+2. 后面一两句把解题要用的数字和条件给全、带上单位，让孩子只看这一题就能算。一句只写一件事，每句不超过 28 字。
+3. 要有代价或分歧：时间不够、只能带一样、两个人算出的数不一样。让这些数变成他要用起来的东西，不是摆在那里好看。
+3.1 别把答案写在题干里：条件给全，但结论留给他。不要出现"这说明""所以应该""正好够"这类把答案先说出来的话。
+3.2 要"不看题就选不出来"：三个选项都得靠本题给的信息才能分辨。如果凭生活常识就能猜到答案（问该说 Hello 还是 Goodbye、问水会不会湿），这题不合格，重写。
+4. 接上一幕只用半句（那个动静、那件东西），接完立刻进本题的事，不要为了接而接。
+5. 提问 35 字内，只问一处，只有一个问号。问要具体：几、多少、哪一个、为什么、该选哪条。不许「分别」「依次」「各是多少」「哪两个」这种一次问两处的问法，也不许「哪个最好」「哪种说法」「怎么办」这种让人不知道答什么的问法。
+5.1 十道题不要一个模子：别每道都"先响一声、再碰一下、然后说条件"。可以从半句话写起、从一串数字写起、从两个人吵到一半写起、从一件已经做完的事写起。
+6. 三个选项里正好一个对。错的两个要像孩子真会写出来的：单位没换、条件看漏、多算一步、因果弄反。选项只写答案本身（「18 分钟」「选左边那条」），不许带 A/B/C，不许把算式或「因为」写进选项。
+7. 三个选项句式一致、长短接近，看不出哪个更像标准答案。
+8. 一题只考一个知识点；答这题只需要本关信息和本册学过的东西。
+8.1 这一科要先有"真东西"再提问，而且最后一句必须把解题要用的条件给齐：
+${meta.subject === "math" ? "- 数学：先写麻烦和代价（够不够、来不来得及、怎么分），最后一句给出所有数字和单位。" : meta.subject === "chinese" ? "- 语文：先写场景，最后一句给出那句话，用引号框住。优先考「读懂和会用」——这句话什么意思、换个词行不行、他为什么这么说；「这是什么修辞」偶尔考，别连着考。" : meta.subject === "english" ? "- 英语：先写场景，最后一句用引号给出那句英文，原样写出来。三个选项都要是英文，答对必须看懂那句英文——不看英文也能选出来的题不合格。考本册的词或句型（文具、颜色、数字、动物、家庭、I have / I like / This is…），优先考「看懂这句话」而不是语法名称；不要出 Hello / Goodbye 这类靠常识就能猜的问候。" : "- 科学：先写现象和对比，最后一句写清两组的具体区别（哪一组变了、哪一组没变）。"}
+9. 每个选项配一句解释（40 字内），说清为什么对、或者错在哪一步。
+10. deep 一句追问（40 字内，答对之后才问）：换一个条件，让他再想一步。
+11. steps 写 2-3 条（每条 28 字内）：第一条从题里取出什么，第二条怎么算、怎么比，第三条怎么检查。不复述题干，不写「认真想」「仔细读」。
+12. clue 写答对之后发生的一个具体新动静（30 字内，例如「舱门自己弹开了」「对讲机突然响了」），不要讲道理——下一题的「上一幕」就是它。
+13. 时间写全「小时」「分钟」「秒」；用九岁孩子读得懂的口语，不要「综合运用」「本质」这类词。
+14. 只输出 JSON，不要 markdown，不要任何解释文字。
 
-字段与长度（超了会被退回重写）：
-scene 场景标题，16 字内；text 正文 100 字内；ask 提问 35 字内；choices 正好三项，每项 t 20 字内、r 50 字内、good 布尔；clue 一句线索 30 字内；point 知识点名称 14 字内；deep 一句追问 40 字内。
+字段长度（超了会被退回重写）：
+scene 16 字内，写具体地点或动作，不要用「${meta.worldName}」；text 110 字内；ask 35 字内；choices 正好三项，每项 t 22 字内、r 50 字内、good 布尔；clue 30 字内；point 14 字内；deep 40 字内；steps 2-3 条，每条 28 字内；why 40 字内。
 
-只输出这一种结构：
-{"scene":"灯塔旁","text":"潮水退下去，礁石缝里露出三只小螃蟹。","ask":"再爬来几只，就有十只了？","choices":[{"t":"7 只","good":true,"r":"十减三等于七，再来七只正好十只。"},{"t":"3 只","good":false,"r":"这是已经有的只数，问的是还要来几只。"},{"t":"13 只","good":false,"r":"把两个数相加了，问的是还差多少。"}],"clue":"先想十只比三只多几只","point":"十以内的减法","deep":"如果又有一只横着爬走了，还够十只吗？"}`;
+只输出这一种结构（例子来自另一个世界，只学它的结构，不要照抄）：
+{"scene":"树根下的水洼","text":"尼克蹲下去，看见树根边积了一小片水，水面上浮着三片叶子。他手里的桶只能装 2 升，这片水大约有 5 升。","ask":"装满一桶后，水洼里还剩几升？","choices":[{"t":"3 升","good":true,"r":"5 减 2 等于 3，剩下的就是没装走的。"},{"t":"7 升","good":false,"r":"把两个数相加了，问的是还剩多少。"},{"t":"2 升","good":false,"r":"2 升是桶能装走的，不是剩下的。"}],"clue":"桶刚提起来，树根底下露出一个铁环","point":"五以内的减法","deep":"如果桶能装 4 升，还会剩几升？","steps":["先看水洼里大约有 5 升","再减去桶装走的 2 升","最后核对：3 加 2 正好是 5"],"why":"问还剩多少，要用减法。"}`;
   }
 
   function aiCheck(o) {
@@ -21691,9 +22237,20 @@ scene 场景标题，16 字内；text 正文 100 字内；ask 提问 35 字内�
     if (!okStr(o.scene, 18)) errs.push("scene：1-18 字");
     if (!okStr(o.text, 110)) errs.push("text：1-110 字");
     if (!okStr(o.ask, 40)) errs.push("ask：1-40 字");
+    if (/分别|依次|各是多少|各是几|哪两个|哪两样|哪几种/.test(String(o.ask || ""))) {
+      errs.push("ask：一次只问一处，不要用「分别/依次/哪两个」");
+    }
     if (!okStr(o.clue, 34)) errs.push("clue：1-34 字");
     if (!okStr(o.point, 14)) errs.push("point：1-14 字");
     if (o.deep != null && String(o.deep).trim().length > 40) errs.push("deep：40 字以内");
+    if (!Array.isArray(o.steps) || o.steps.length < 2 || o.steps.length > 3) {
+      errs.push("steps：必须 2-3 条解题步骤");
+    } else {
+      o.steps.forEach((x, i) => {
+        if (typeof x !== "string" || !x.trim() || x.trim().length > 30) errs.push(`steps[${i}]：1-30 字`);
+      });
+    }
+    if (o.why != null && String(o.why).trim().length > 42) errs.push("why：42 字以内");
     if (!Array.isArray(o.choices) || o.choices.length !== 3) {
       errs.push("choices：必须正好三项");
     } else {
@@ -21702,6 +22259,8 @@ scene 场景标题，16 字内；text 正文 100 字内；ask 提问 35 字内�
       o.choices.forEach((c, i) => {
         if (!c || typeof c !== "object") { errs.push(`choices[${i}]：必须是对象`); return; }
         const t = String(c.t || "").trim();
+        if (/^(?:[A-CＡ-Ｃ][\s.、．:：)）]|[a-c][.、．:：)）])/.test(t)) errs.push(`choices[${i}]：选项不要带 A/B/C`);
+        if (/[=＝]|\d\s*[×÷+＋-]\s*\d/.test(t)) errs.push(`choices[${i}]：选项里不要写算式`);
         if (!t || t.length > 22) errs.push(`choices[${i}].t：1-22 字`);
         if (!okStr(c.r, 60)) errs.push(`choices[${i}].r：1-60 字`);
         if (typeof c.good !== "boolean") errs.push(`choices[${i}].good：必须是 true/false`);
@@ -21760,8 +22319,10 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
   }
 
   function aiToChapter(o, meta) {
+    /* 只剥"选项字母+分隔符"：不能把英文选项开头的 a/an 当字母前缀吃掉 */
+    const strip = (t) => String(t || "").trim().replace(/^(?:[A-CＡ-Ｃ][\s.、．:：)）]|[a-c][.、．:：)）])\s*/, "");
     const list = o.choices.map((c) => ({
-      t: String(c.t || "").trim(),
+      t: strip(c.t),
       ok: Boolean(c.good),
       r: String(c.r || "").trim()
     }));
@@ -21785,7 +22346,10 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
       step: meta.level,
       point: String(o.point || "").trim(),
       deep: String(o.deep || "").trim(),
+      steps: Array.isArray(o.steps) ? o.steps.map((x) => String(x || "").trim()).filter(Boolean).slice(0, 3) : [],
+      why: String(o.why || "").trim(),
       sig: aiSig(meta.subject, o.point, o.ask),
+      spot: meta.spot || "",
       ai: true
     };
   }
@@ -21799,7 +22363,7 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
       [{ role: "system", content: sys }, { role: "user", content: user }],
       {
         temperature: 1,
-        maxTokens: 900,
+        maxTokens: 1100,
         timeout: 24e3,
         json: true,
         /* 模型一边写，屏幕一边显示正文：孩子不用对着空白等 */
@@ -21862,11 +22426,100 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     return AIQ.job;
   }
 
+  /* 出完先自己审一遍：开头撞没撞、问法撞没撞、知识点是不是刚考过。
+     审不过就带着"具体哪里撞、怎么改"再要一次——比让孩子看见同一道题强。 */
+  function aiJudge(ch) {
+    const none = { bad: false, why: "", note: "" };
+    if (!ch) return none;
+    const hist = AIQ.hist || [];
+    const worldName = S && S.world ? S.world.name : "";
+    const open = aiOpenBad(ch.text, worldName, hist);
+    if (open) {
+      return {
+        bad: true,
+        why: open,
+        note: `开头不许这样写：「${String(ch.text || "").slice(0, 14)}…」。换一个完全不同的切入方式（换一件东西、换一个声音、换一个人开口），第一句直接写正在发生的事，不要提世界名，也不要和最近几题的开头相似。`
+      };
+    }
+    /* 提示词里的"取景方向"被原样抄进正文：孩子会读到"从…切入"这种写作术语 */
+    if (/从.{0,10}切入|镜头(?!里|外|前|后)/.test(String(ch.text || ""))) {
+      return {
+        bad: true,
+        why: "正文里出现了写作术语",
+        note: "正文里不要写「从……切入」「镜头」这类话，直接写谁在做什么、碰到什么。"
+      };
+    }
+    const word = aiCliche(ch.text);
+    if (word) {
+      return {
+        bad: true,
+        soft: true,
+        why: "正文里还有套话：" + word,
+        note: `正文里别再写「${word}」这种套话，换成具体的东西：谁的手、哪件工具、什么声音。`
+      };
+    }
+    /* 同一门里同一个考法连着来（连着两题问比喻、连着两题问标点），比换一道更腻 */
+    const TOPICS = [
+      { k: "修辞", re: /比喻|拟人|夸张|排比/ },
+      { k: "标点", re: /标点|逗号|句号|问号|顿号/ },
+      { k: "蒸发与沸腾", re: /蒸发|沸腾/ },
+      { k: "溶解", re: /溶解/ },
+      { k: "冠词", re: /a 和 an|an 和 a|a 还是 an|an 还是 a|冠词/ }
+    ];
+    const mine = TOPICS.filter((t) => t.re.test(String(ch.ask || "") + String(ch.text || "")));
+    if (mine.length) {
+      const again = hist.slice(-3).some((h) => mine.some((t) => t.re.test(String(h.ask || "") + String(h.text || ""))));
+      if (again) {
+        return {
+          bad: true,
+          why: "同一个考法连着来：" + mine[0].k,
+          note: `「${mine[0].k}」上一两题刚考过，这一题换一个知识点（本册范围内另选），别连着考同一种。`
+        };
+      }
+    }
+    const sameAsk = hist.filter((h) => h.sig === ch.sig || aiNear(h.ask, ch.ask))[0];
+    if (sameAsk) {
+      return { bad: true, why: "问法和前面撞了", note: `不能和「${sameAsk.ask}」同一个问法。换一个知识点，问法也要换。` };
+    }
+    const sameText = hist.filter((h) => aiNear(h.text, ch.text))[0];
+    if (sameText) {
+      return {
+        bad: true,
+        why: "整段和前面太像",
+        note: `情境和「${String(sameText.text || "").slice(0, 20)}…」几乎一样。换地点、换麻烦、换要算的东西。`
+      };
+    }
+    const near = hist.slice(-3).filter((h) => h.point && h.point === ch.point)[0];
+    if (near) {
+      return { bad: true, why: "知识点刚考过：" + ch.point, note: `知识点「${ch.point}」刚考过，在本册范围内换一个别的知识点。` };
+    }
+    return none;
+  }
+
   async function aiFillOnce(forceSub) {
     const sess = AIQ.session;
     const sub = forceSub || pickSubForQuestion();
+    /* 每要一道题就往前推一格：地点、镜头、麻烦都跟着换，换一题不会再撞同一个开场 */
+    S.gen = Math.max(0, Number(S.gen) || 0) + 1;
     const meta = aiMeta(sub);
     meta.session = sess;
+    /* 预取的那一两道还没上屏，但故事线要接在它们后面：
+       不这样的话，队列里的第二道会接着"孩子已经答完的那题"，把中间那一道的活扣跳过。 */
+    const queued = AIQ.queue.filter((x) => x.session === sess);
+    if (queued.length) {
+      const tail = queued[queued.length - 1].chapter;
+      if (tail && tail.clue) meta.prevClue = tail.clue;
+      queued.forEach((x) => {
+        const pt = String(x.chapter && x.chapter.point || "").trim();
+        if (pt && meta.banned.indexOf(pt) < 0) meta.banned.push(pt);
+      });
+      /* 地点也别和已经备好的那道撞 */
+      const usedSpots = queued.map((x) => x.chapter && x.chapter.spot).filter(Boolean);
+      if (usedSpots.indexOf(meta.spot) >= 0) {
+        const pool = spiceOf(S.world.key);
+        meta.spot = spicePick(pool.spots, (Number(meta.gen) || 0) + queued.length, usedSpots);
+      }
+    }
     let chapter = null;
     try {
       chapter = await aiGenOne(meta, AIQ.hist.slice(-8));
@@ -21875,19 +22528,29 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     }
     if (AIQ.stopped || sess !== AIQ.session) return null;
     if (!chapter) return null;
-    const dup = AIQ.hist.some((h) => h.sig === chapter.sig || aiNear(h.ask, chapter.ask));
-    if (dup) {
-      /* 和出过的题撞了：带着“必须换掉”再要一次，仍然撞就放弃，不拿旧题顶 */
+    const judge = aiJudge(chapter);
+    if (judge.bad) {
+      AIQ.lastWhy = judge.why;
+      AIQ.lastOpen = judge.why;
+      const keep = (ch) => {
+        AIQ.queue.push({ session: sess, meta, chapter: ch, at: Date.now() });
+        if (AIQ.queue.length < AIQ.max) setTimeout(() => aiFill(), 30);
+        return ch;
+      };
+      /* 撞了：带着具体哪里撞、怎么改再要一次；仍然撞就放弃，不拿旧题顶 */
       if (!AIQ.retried) {
         AIQ.retried = true;
-        const again = await aiGenOne(meta, AIQ.hist.slice(-8), `不能和「${chapter.ask}」这一个问法、这一个情境相同，换一个知识点或换一个场景。`);
+        const again = await aiGenOne(meta, AIQ.hist.slice(-8), judge.note);
         AIQ.retried = false;
-        if (again && !AIQ.hist.some((h) => h.sig === again.sig || aiNear(h.ask, again.ask))) {
-          AIQ.queue.push({ session: sess, meta, chapter: again, at: Date.now() });
-          if (AIQ.queue.length < AIQ.max) setTimeout(() => aiFill(), 30);
-          return again;
+        if (again) {
+          const j2 = aiJudge(again);
+          if (!j2.bad) return keep(again);
+          /* 第二遍只剩一句套话、别的地方都换了：收下，总比让孩子对着"没接上"好 */
+          if (j2.soft) return keep(again);
         }
       }
+      /* 本来就只是套话（开头和其它检查都过了）：留着，不再为一句话让孩子等 */
+      if (judge.soft) return keep(chapter);
       return null;
     }
     AIQ.queue.push({ session: sess, meta, chapter, at: Date.now() });
@@ -21920,7 +22583,19 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     S.seen = (Array.isArray(S.seen) ? S.seen : []).concat([ch.sig]).slice(-40);
     S.level = ch.step;
     S.loading = false;
-    AIQ.hist = AIQ.hist.concat([{ subject: ch.subject, point: ch.point || "", ask: ch.ask, sig: ch.sig }]).slice(-40);
+    /* 从题目出现到点选项的时间，是难度模型的一个信号 */
+    S.shownAt = Date.now();
+    AIQ.hist = AIQ.hist.concat([{
+      subject: ch.subject,
+      point: ch.point || "",
+      ask: ch.ask,
+      sig: ch.sig,
+      /* 正文、场景、活扣都要留着：下一题靠它们接戏，也靠它们查重 */
+      text: ch.text || "",
+      scene: ch.scene || "",
+      clue: ch.clue || "",
+      spot: ch.spot || ""
+    }]).slice(-40);
     saveWorld();
   }
 
@@ -22026,6 +22701,8 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
       log: S.log,
       clues: S.clues,
       round: S.round,
+      /* 出题序号：地点、镜头、麻烦跟着它换，刷新回来也接着换，不会又回到第一个 */
+      gen: Number(S.gen) || 0,
       /* 这一轮已经走到收尾：下次进同一个主题要开新一轮，不能把人送回终点 */
       done: Boolean(S.done),
       prize: S.prize,
@@ -22040,6 +22717,10 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
       seen: Array.isArray(S.seen) ? S.seen.slice(-40) : [],
       usedSubs: Array.isArray(S.usedSubs) ? S.usedSubs.slice(-4) : [],
       lastSub: S.lastSub || "",
+      mastery: S.mastery || {},
+      diffHist: S.diffHist || {},
+      cool: S.cool || {},
+      pointMiss: S.pointMiss || {},
       /* 这一轮是模型现编的：把五关一起存下来，刷新回来还接着走 */
       aiMode: Boolean(S.aiMode),
       ai: Array.isArray(S.ai) ? S.ai.filter((x) => x && !x.writing).slice(-5) : [],
@@ -22087,6 +22768,7 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
       typing: false,
       prize: fresh ? null : saved && saved.prize || null,
       round: (Number(saved && saved.round) || 1) + (fresh ? 1 : 0),
+      gen: fresh ? 0 : Math.max(0, Number(saved && saved.gen) || 0),
       done: false,
       /* 累计自己说/写/传画的次数，只增不减：这一趟敢说，就一直算数 */
       asks: Math.max(0, Number(saved && saved.asks) || 0),
@@ -22102,6 +22784,11 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     S.seen = fresh ? [] : saved && Array.isArray(saved.seen) ? saved.seen.slice(-40) : [];
     S.usedSubs = fresh ? [] : saved && Array.isArray(saved.usedSubs) ? saved.usedSubs.slice(-4) : [];
     S.lastSub = fresh ? "" : saved && saved.lastSub || "";
+    S.mastery = fresh ? {} : saved && saved.mastery || {};
+    S.diffHist = fresh ? {} : saved && saved.diffHist || {};
+    S.cool = fresh ? {} : saved && saved.cool || {};
+    S.pointMiss = fresh ? {} : saved && saved.pointMiss || {};
+    S.shownAt = Date.now();
     S.cur = !fresh && saved && saved.cur && Array.isArray(saved.cur.choices) && saved.cur.choices.length === 3 ? saved.cur : null;
     S.level = floorStep(loadProfile().child.grade);
     /* 题只从模型来：没有现成题就交给 aiNextChapter 现场要一道 */
@@ -22143,6 +22830,7 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
   /* 随时可以结束：收起面板，回兴趣世界主页；这一轮记作已结束 */
   function endChallenge() {
     stopSpeak();
+    micStop(false);
     aiStop();
     if (S && S.world) {
       S.done = true;
@@ -22358,55 +23046,69 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
       });
     });
   }
-  var TALK_MAX = 5;
+  /* 对话不限轮数：只要还停在这道题上，孩子就能一直说；点「往前走」才收 */
   function talkRows() {
     const turns = S.talk || [];
     const one = (q, a, key) => `
-    <div class="talk-q"${key ? ` data-turn="${key}"` : ""}><b>\u4F60\u8BF4\u7684</b><p>${esc(q)}</p></div>
+    <div class="talk-q"${key !== undefined ? ` data-turn="${key}"` : ""}><b>你说的</b><p>${esc(q)}</p></div>
     <div class="bubble bubble-bugu">
-      <div class="bubble-npc"><i></i>\u5E03\u8C37\u8001\u5E08</div>
-      ${a ? `<span class="talk-a">${esc(a)}</span>` : `<span class="typing" aria-label="\u5E03\u8C37\u8001\u5E08\u5728\u60F3"><i></i><i></i><i></i></span>`}
+      <div class="bubble-npc"><i></i>尼克</div>
+      ${a ? `<span class="talk-a">${esc(a)}</span>` : `<span class="typing" aria-label="尼克在想"><i></i><i></i><i></i></span>`}
     </div>`;
     return turns.map((t, i) => one(t.q, t.a, i)).join("") + (S.pending ? one(S.pending.text, S.pending.reply, "now") : "");
   }
-  function kidTools() {
-    const { kidPic = null } = S;
-    const talking = S.talk.length > 0 || S.pending || S.typing;
-    const askBar = S.pending ? "" : `<div class="talk-input">
-         <textarea class="ap-input" id="kidInput" rows="1" placeholder="${S.talk.length ? "\u8FD8\u60F3\u8BF4\u4EC0\u4E48\uFF1F" : "\u8BF4\u8BF4\u4F60\u4F1A\u600E\u4E48\u505A"}"></textarea>
-         <button class="ap-mic" id="kidMic" type="button" aria-label="\u8BF4\u8BDD">${micIcon()}</button>
-         <button class="btn btn-accent" id="kidSend" type="button">\u8BF4\u7ED9\u5E03\u8C37\u8001\u5E08</button>
-       </div>`;
-    if (talking) {
-      const full = !S.pending && S.talk.length >= TALK_MAX;
-      return `<div class="talk-thread${S.talk.length > 1 ? " is-long" : ""}" id="talkThread">
-      <div class="talk-lead">\u548C\u5E03\u8C37\u8001\u5E08\u8BF4\u8BF4\u8BDD${S.talk.length ? ` \xB7 \u5DF2\u7ECF\u8BF4\u4E86 ${S.talk.length} \u53E5` : ""}</div>
-      ${talkRows()}
-      ${full ? `<p class="talk-full">\u5148\u8BF4\u8FD9\u4E9B\u3002\u5E26\u7740\u5B83\u5F80\u524D\u8D70\u4E00\u6B65\uFF0C\u770B\u770B\u4F1A\u600E\u6837\u3002</p>` : askBar}
-    </div>
-    ${kidPic ? `<div class="kid-note">
-            <img class="kid-thumb" src="${kidPic}" alt="\u4F60\u4E0A\u4F20\u7684\u4F5C\u54C1">
-            <div class="kid-note-copy">
-              ${S.artComment ? `<b>\u5E03\u8C37\u8001\u5E08\u770B\u4E86</b><p>${esc(S.artComment)}</p>` : ""}
-            </div>
-          </div>` : ""}`;
-    }
-    return `
-    <div class="kid-tools">
-      <span class="kid-lead">\u6709\u81EA\u5DF1\u7684\u60F3\u6CD5\uFF1F</span>
-      ${canVoice() ? `<button class="ab-btn" data-kid="voice" type="button">${micIcon()}\u8BF4\u60F3\u6CD5</button>` : ""}
-      <button class="ab-btn" data-kid="write" type="button">\u5199\u60F3\u6CD5</button>
-      <button class="ab-btn" data-kid="pic" type="button">\u4F20\u5F20\u753B</button>
-    </div>
-    ${kidPic ? `<div class="kid-note">
-            <img class="kid-thumb" src="${kidPic}" alt="\u4F60\u4E0A\u4F20\u7684\u4F5C\u54C1">
-            <div class="kid-note-copy">
-              ${S.artComment ? `<b>\u5E03\u8C37\u8001\u5E08\u770B\u4E86</b><p>${esc(S.artComment)}</p>` : ""}
-            </div>
-          </div>` : ""}`;
+  /* 每答一题都讲：对，把路走一遍；错，先说做到了什么，再指差在哪一步 */
+  function solutionBlock(c, i) {
+    const o = c.choices[i] || {};
+    const steps = Array.isArray(c.steps) ? c.steps.filter(Boolean) : [];
+    const ok = !!o.ok;
+    const head = ok ? "这条路走得通 · 解题思路" : "这条路有代价 · 差一步";
+    const lead = ok ? `你选了「${esc(o.t)}」，对了。把这题的路走一遍：` : `你选的是「${esc(o.t)}」，差一步。`;
+    return `<div class="bubble bubble-result ${ok ? "good" : "cost"}">
+      <div class="bubble-npc"><i></i>${head}</div>
+      <p class="sol-lead">${lead}</p>
+      ${!ok ? `<p class="sol-correction">${esc(o.r)}</p>` : ""}
+      ${steps.length
+        ? `<ol class="sol-steps">${steps.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>`
+        : `<p class="sol-correction">${esc(o.r)}</p>`}
+      ${c.why ? `<p class="sol-why">${esc(c.why)}</p>` : ""}
+    </div>`;
   }
-  function localReply(text, world) {
+  /* 输入区：紧跟在「尼克再问一句」下面，和题目在同一条滚动里 */
+  function talkDock() {
+    const turnN = (S.talk || []).length;
+    const busy = Boolean(S.pending);
+    const pi = Number.isInteger(S.picked) ? S.picked : -1;
+    const pickedOk = pi >= 0 && S.cur && S.cur.choices && S.cur.choices[pi] ? !!S.cur.choices[pi].ok : false;
+    /* 只有答对才出现「尼克再问一句」，答错时别假装有追问 */
+    const deep = pickedOk ? (S.cur.deep || "") : "";
+    const lead = deep ? "接着尼克这一问，说说你怎么想" : "说说你刚才是怎么想的";
+    return `<div class="talk-dock" id="talkDock">
+      <div class="talk-head">
+        <span class="talk-dot"></span>
+        <span id="talkLead" data-lead="${busy ? "尼克在想，等他说完再接着说" : lead}">${busy ? "尼克在想，等他说完再接着说" : lead}</span>
+        <button class="talk-pic" data-kid="pic" type="button">传张画</button>
+      </div>
+      <div class="talk-thread${turnN > 1 ? " is-long" : ""}" id="talkThread">${talkRows()}</div>
+      <div class="talk-composer">
+        ${canVoice() ? `<button class="talk-mic" id="kidMic" type="button" aria-label="说话">${micIcon()}<span>说话</span></button>` : ""}
+        <textarea class="talk-box" id="kidInput" rows="1" placeholder="${turnN ? "接着说…" : deep ? "我怎么想这一问…" : "我是怎么想的…"}"></textarea>
+        <button class="talk-send" id="kidSend" type="button"${busy ? " disabled" : ""}>说给尼克</button>
+      </div>
+    </div>`;
+  }
+
+  function localReply(text, world, ctx) {
     const t = String(text).trim();
+    /* 有追问时，先把话接在追问上，别答成另一道三选一 */
+    if (ctx && ctx.deep) {
+      if (/不知道|不会|没想好|不懂/.test(t)) {
+        return `没关系。尼克的这一问里，先找出那个已知的数，再想它要往哪边变。`;
+      }
+      const n = t.match(/\d+(\.\d+)?/);
+      if (n) return `你算到 ${n[0]}。这一问里，这个数是怎么得出来的？说一步就够。`;
+      return `你在接尼克那一问。说说你最拿得准的是哪一步，我听听。`;
+    }
     const shown = t.length > 16 ? t.slice(0, 16) + "\u2026" : t;
     const num = t.match(/\d+(\.\d+)?/);
     const why = t.match(/(?:因为|所以|要是|如果)(.{2,14})/);
@@ -22488,7 +23190,7 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
           <i class="sub-chip" data-sub="${c.subject}" title="${c.tag || ""}">${SUBJECT_NAME2[c.subject]} · Lv.${stepToLevel(S.subLevel[c.subject] || 1)}</i>
           <span>\u5DF2\u7B54\u5BF9 ${right} / ${GOAL_W} \u9898</span>
         </div>
-        ${S.log.length ? `<div class="recall"><span>\u4F60\u521A\u624D\u9009\u4E86</span>${esc(S.log[S.log.length - 1].t)}</div>` : ""}
+        ${picked !== null && S.log.length ? `<div class="recall"><span>\u4F60\u521A\u624D\u9009\u4E86</span>${esc(S.log[S.log.length - 1].t)}</div>` : ""}
         <div class="bubble">
           <div class="bubble-npc"><i></i>\u5C3C\u514B</div>
           ${S.qi === 1 && right === 0 ? `<span class="world-intro">${esc(world.intro)}<br><br></span>` : ""}${esc(c.text)}
@@ -22501,16 +23203,13 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
                  <div class="bubble-npc"><i></i>\u5E03\u8C37\u8001\u5E08\u9012\u6765\u4E00\u5F20\u5C0F\u7EB8\u6761</div>
                  ${esc(c.hint || "\u518D\u770B\u4E00\u904D\u9898\u76EE\u91CC\u7684\u6761\u4EF6\uFF0C\u628A\u77E5\u9053\u7684\u5148\u5199\u4E0B\u6765\u3002")}
                </div>` : ""}
-        ${chosen ? `<div class="bubble bubble-result ${chosen.ok ? "good" : "cost"}">
-                 <div class="bubble-npc"><i></i>${chosen.ok ? "\u8FD9\u6761\u8DEF\u8D70\u5F97\u901A" : "\u8FD9\u6761\u8DEF\u6709\u4EE3\u4EF7"}</div>
-                 ${esc(chosen.r)}
-                 <span class="clue-chip">\u7EBF\u7D22 +1 \xB7 ${esc(c.clue)}</span>
-               </div>` : ""}
+        ${chosen ? solutionBlock(c, picked) : ""}
         ${chosen && chosen.ok && c.deep ? `<div class="bubble bubble-deep">
                  <div class="bubble-npc"><i></i>\u5C3C\u514B\u518D\u95EE\u4E00\u53E5</div>
                  ${esc(c.deep)}
                  <span class="deep-hint">${S.level >= 4 ? "\u8FD9\u4E00\u95EE\u4E0D\u7ED9\u63D0\u793A\uFF0C\u4F60\u81EA\u5DF1\u60F3\u3002" : "\u60F3\u4E0D\u51FA\u6765\u4E5F\u6CA1\u5173\u7CFB\uFF0C\u8BF4\u4E00\u53E5\u5C31\u7B97\u6570\u3002"}</span>
                </div>` : ""}
+        ${chosen ? talkDock() : ""}
         ${done ? `<div class="world-done">
                  <b>\u4E94\u9898\u7B54\u5BF9\u4E86</b>
                  <span>\u753B\u9762\u8D70\u5230\u4E86\u7B2C ${scene + 1} \u683C\u3002\u60F3\u6536\u5DE5\u5C31\u56DE\u5174\u8DA3\u4E16\u754C\uFF0C\u60F3\u63A5\u7740\u8D70\u4E5F\u884C\u3002</span>
@@ -22519,16 +23218,15 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
                </div>${giftBar()}` : ""}
       </div>
 
-      <div class="world-actions">
-        ${(picked === null ? c.choices.map((o, i) => [o, i]) : [[c.choices[picked], picked]]).map(
-      ([o, i]) => `<button class="act${picked === i ? " chosen" : ""}${picked !== null && picked !== i ? " faded" : ""}" data-choice="${i}" ${picked !== null ? "disabled" : ""}>
+      ${picked === null ? `<div class="world-actions">
+        ${c.choices.map(
+      (o, i) => `<button class="act" data-choice="${i}">
               <span class="act-mark">${"ABC"[i]}</span>
               <span class="act-text">${esc(o.t)}</span>
             </button>`
     ).join("")}
-      </div>
+      </div>` : ""}
 
-      <div class="world-tools" style="padding:0 clamp(18px,3vw,30px) 4px">${kidTools()}</div>
       ${clues.length ? `<div class="clue-bar" id="clueBar">
               <button class="clue-toggle" type="button" id="clueToggle">
                 \u5DF2\u7ECF\u62FF\u5230 ${clues.length} \u6761\u7EBF\u7D22
@@ -22542,6 +23240,7 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
   }
   function paintPicker() {
     stopSpeak();
+    micStop(false);
     spokenSig = "";
     clearTimeout(ideaTimer);
     if (S) {
@@ -22570,6 +23269,7 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     mountAward();
   }
   function stepForward({ advance = false } = {}) {
+    micStop(false);
     const { world } = S;
     const go2 = advance && S.pendingMove;
     S.prevScene = go2 ? S.scene : null;
@@ -22590,22 +23290,41 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
   }
   var ideaTimer = null;
   function sendIdea(text) {
-    const { world, stage } = S;
+    const { world } = S;
     const aiC = S.aiMode && S.ai.length ? S.ai[S.ai.length - 1] : null;
     const c = aiC || chapterNow();
-    const where = sceneName(world.key, S.scene);
-    const chapterText = aiC ? `${aiC.scene || "\u8FD9\u4E00\u5173"}\uFF1A${aiC.ask}${aiC.text ? "\uFF5C" + aiC.text : ""}` : `${c.title}\uFF1A${c.ask}`;
+    const where = (c && c.scene) || sceneName(world.key, S.scene);
+    const chapterText = aiC
+      ? `${aiC.scene || "\u8FD9\u4E00\u5173"}\uFF1A${aiC.ask}${aiC.text ? "\uFF5C" + aiC.text : ""}`
+      : `${c.text || ""} ${c.ask || ""}`.trim();
     const moves = (S.talk || []).map((t) => t.move).filter(Boolean);
     const history = (S.talk || []).slice(-6).map((t) => ({ q: t.q, a: t.a, move: t.move }));
     const askAt = Date.now();
+    /* 把「尼克这一问 + 孩子刚才选了什么 + 讲解步骤」一起带上，
+       否则模型只会把它当成又一道三选一，答得驴唇不对马嘴。 */
+    const idx = Number.isInteger(S.picked) ? S.picked : -1;
+    const chosen = idx >= 0 ? (c.choices || [])[idx] : null;
+    const right = (c.choices || []).filter((o) => o.ok)[0];
+    const ctx = {
+      /* 只有答对才会显示「尼克再问一句」；答错时别让模型以为孩子在看追问 */
+      deep: chosen && chosen.ok ? String(c.deep || "").trim() : "",
+      pickedLabel: chosen ? "ABC"[idx] : "",
+      pickedText: chosen ? chosen.t : "",
+      pickedOk: chosen ? !!chosen.ok : null,
+      correctText: right ? right.t : "",
+      point: String(c.point || "").trim(),
+      steps: Array.isArray(c.steps) ? c.steps : [],
+      why: String(c.why || "").trim()
+    };
     S.pending = { text, reply: "", turn: (S.talk || []).length + 1 };
     S.typing = true;
+    S.scrollTo = "bottom";
     S.asks = (S.asks || 0) + 1;
     saveWorld();
     repaint();
     const fallback = setTimeout(() => {
       if (!S.pending || S.pending.reply) return;
-      S.pending = { ...S.pending, reply: localReply(text, world.name), local: true };
+      S.pending = { ...S.pending, reply: localReply(text, world.name, ctx), local: true };
       repaint();
     }, 1600);
     (async () => {
@@ -22617,17 +23336,19 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
         history,
         turn: (S.talk || []).length + 1,
         level: Math.min(STEP_MAX, Math.max(1, Number(S.level) || 1)),
-        choices: (c.choices || []).map((o) => o.t).slice(0, 3)
+        choices: (c.choices || []).map((o) => o.t).slice(0, 3),
+        ...ctx
       });
       clearTimeout(fallback);
       if (!S.pending) return;
       /* 模型回来得太晚（孩子早就看到本地那句了）：不要在他眼前把话换掉 */
       if (S.pending.reply && Date.now() - askAt > 12e3) return;
-      const answer = said && said.text || S.pending.reply || localReply(text, world.name);
+      const answer = said && said.text || S.pending.reply || localReply(text, world.name, ctx);
       const turn = (S.talk || []).length + 1;
       S.talk = [...S.talk || [], { q: text, a: answer, at: stamp(), move: said && said.move || "" }];
       S.pending = null;
       S.kidNote = "";
+      S.scrollTo = "bottom";
       repaint();
       speak(answer, { key: `talk|${S.world.key}|${turn}` });
     })();
@@ -22674,7 +23395,12 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     spokenSig = sig;
     if (S.picked !== null) {
       const o = c.choices[S.picked];
-      if (o) speak(o.r, { key: sig });
+      if (o) {
+        /* 答完不只念对错，把解题步骤也念一遍 */
+        const steps = (c.steps || []).map((x, i) => `第${i + 1}步，${x}`).join("。");
+        const deep = o.ok && c.deep ? `。尼克再问一句：${c.deep}` : "";
+        speak(`${o.ok ? "这条路走得通。" : "这条路有代价。"}${o.r}${steps ? "。" + steps : ""}${c.why ? "。" + c.why : ""}${deep}`, { key: sig });
+      }
       return;
     }
     const opts2 = c.choices.map((o, i) => `${"ABC"[i]}\uFF0C${o.t}`).join("\u3002");
@@ -22707,109 +23433,199 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     if (S.aiMode && S.ai.length) paintAIBody();
     else paintChapter();
   }
+  /* ---------------- 语音：说到哪、什么时候发，由孩子决定 ----------------
+     Chrome/Edge 一静音就会 onend，不能把 onend 当成"说完了"。
+     这里连续识别 + 手动结束 + 静音 2.6 秒才发；onend 只负责悄悄续上。 */
+  var Mic = {
+    state: "idle", rec: null, text: "", interim: "", stop: false, sent: false,
+    n: 0, silence: null, max: null, restart: null, boot: null
+  };
+  var MIC_SILENCE = 3000;
+  var MIC_MAX = 45000;
+  function micBtnEl() {
+    return document.getElementById("kidMic");
+  }
+  function micPaint() {
+    const b = micBtnEl();
+    if (!b) return;
+    const label = b.querySelector("span");
+    b.classList.toggle("on", Mic.state === "listening");
+    if (label) label.textContent = Mic.state === "listening" ? "说完了" : Mic.state === "settling" ? "整理…" : "说话";
+    b.setAttribute("aria-label", Mic.state === "listening" ? "正在听，点一下结束并发送" : "点一下开始说话");
+    const leadEl = document.getElementById("talkLead");
+    if (leadEl) {
+      leadEl.textContent = Mic.state === "listening"
+        ? "我在听，慢慢说；说完点一下「说完了」"
+        : leadEl.dataset.lead || "说说你刚才是怎么想的";
+    }
+  }
+  function micClear() {
+    clearTimeout(Mic.silence); clearTimeout(Mic.max); clearTimeout(Mic.restart); clearTimeout(Mic.boot);
+    Mic.silence = Mic.max = Mic.restart = Mic.boot = null;
+  }
+  function micStop(send) {
+    /* 手动结束时可能只有临时结果：把它也算进去，别把孩子刚说的吞掉 */
+    const txt = String((Mic.text || "") + " " + (Mic.interim || "")).replace(/\s+/g, " ").trim();
+    Mic.interim = "";
+    micClear();
+    Mic.stop = true;
+    Mic.state = "idle";
+    try { if (Mic.rec) Mic.rec.stop(); } catch { /* 已经停了 */ }
+    Mic.rec = null;
+    Mic.sent = true;
+    micPaint();
+    const box = document.getElementById("kidInput");
+    if (box && txt) box.value = txt;
+    if (send && txt && !S.pending) setTimeout(() => { if (!S.pending) sendIdea(txt); }, 80);
+    return txt;
+  }
+  function micStart() {
+    const cant = voiceWhy();
+    if (cant) {
+      const box = document.getElementById("kidInput");
+      if (box) { box.focus(); box.placeholder = cant; }
+      toast(cant);
+      return;
+    }
+    stopSpeak();
+    micClear();
+    Mic.text = "";
+    Mic.interim = "";
+    Mic.stop = false;
+    Mic.sent = false;
+    Mic.n = 0;
+    Mic.state = "listening";
+    const box = document.getElementById("kidInput");
+    if (box) { box.value = ""; box.placeholder = "我在听，慢慢说…"; }
+    micPaint();
+    const rec = new SR();
+    Mic.rec = rec;
+    rec.lang = "zh-CN";
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    rec.onresult = (e) => {
+      let fin = "";
+      let mid = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const t = e.results[i] && e.results[i][0] && e.results[i][0].transcript || "";
+        if (e.results[i].isFinal) fin += t;
+        else mid += t;
+      }
+      if (fin) Mic.text = (Mic.text + fin).replace(/\s+/g, " ").trim();
+      Mic.interim = mid.replace(/\s+/g, " ").trim();
+      const b = document.getElementById("kidInput");
+      if (b) {
+        b.value = (Mic.text + " " + Mic.interim).replace(/\s+/g, " ").trim();
+        b.scrollTop = b.scrollHeight;
+      }
+      clearTimeout(Mic.silence);
+      Mic.silence = setTimeout(() => {
+        if (Mic.state === "listening") micStop(true);
+      }, MIC_SILENCE);
+    };
+    rec.onerror = (e) => {
+      const code = e && e.error;
+      if (code === "no-speech" || code === "aborted") return;
+      const mapped = code === "not-allowed" || code === "service-not-allowed" ? "denied"
+        : code === "audio-capture" ? "no-mic" : code === "network" ? "network" : "error";
+      micClear();
+      Mic.state = "idle";
+      Mic.stop = true;
+      micPaint();
+      const msg = voiceErrorText(mapped);
+      toast(msg);
+      const b = document.getElementById("kidInput");
+      if (b) b.placeholder = msg;
+    };
+    rec.onend = () => {
+      /* 一段识别结束，但孩子还在说：先把这段没定稿的话收下，再悄悄续上，不发送 */
+      if (Mic.state !== "listening" || Mic.stop) return;
+      if (Mic.interim) {
+        Mic.text = (Mic.text + " " + Mic.interim).replace(/\s+/g, " ").trim();
+        Mic.interim = "";
+        const b2 = document.getElementById("kidInput");
+        if (b2) b2.value = Mic.text;
+      }
+      Mic.n += 1;
+      if (Mic.n > 18) { micStop(true); return; }
+      Mic.restart = setTimeout(() => {
+        if (Mic.state !== "listening" || Mic.stop) return;
+        try { rec.start(); } catch { /* 浏览器不允许重启时，等静音计时 */ }
+      }, 220);
+    };
+    try {
+      rec.start();
+    } catch {
+      micClear();
+      Mic.state = "idle";
+      micPaint();
+      toast("麦克风没打开，直接打字也一样。");
+      return;
+    }
+    Mic.max = setTimeout(() => {
+      if (Mic.state === "listening") micStop(true);
+    }, MIC_MAX);
+    /* 一直没听到声音：别让孩子对着"我在听"干等 */
+    Mic.boot = setTimeout(() => {
+      if (Mic.state === "listening" && !Mic.text) {
+        micStop(false);
+        toast("没听到声音，再点一次话筒。");
+      }
+    }, 9000);
+  }
+  function micToggle() {
+    if (Mic.state === "listening") micStop(true);
+    else if (Mic.state === "idle") micStart();
+  }
+
   function bindKidTools(root) {
     const kidInput = root.querySelector("#kidInput");
     const kidSend = root.querySelector("#kidSend");
     const kidMic = root.querySelector("#kidMic");
-    function startKidMic() {
-      stopSpeak();
-      /* 本地文件里 Chrome 一定挡住麦克风：不要装作在听，直接说明并聚焦输入框 */
-      const cant = voiceWhy();
-      if (cant) {
-        const box0 = document.getElementById("kidInput");
-        if (box0) {
-          box0.focus();
-          box0.placeholder = cant;
-        }
-        toast(cant);
-        return;
-      }
-      micState().then((st) => {
-        if (st === "denied") toast(voiceErrorText("denied"));
-      });
-      /* 点“说想法”会重绘一次面板，旧输入框已经不在页面上了。
-         所以每次回调都重新取当前输入框，否则识别结果会写进一个看不见的旧节点。 */
-      const box = () => document.getElementById("kidInput");
-      listen({
-        onStart: () => {
-          const b = box();
-          if (b) b.placeholder = "我在听，说完停一下就好";
-          const m = document.getElementById("kidMic");
-          if (m) m.classList.add("is-listening");
-        },
-        onPartial: (t) => {
-          const b = box();
-          if (b) b.value = t;
-        },
-        onFinal: (t) => {
-          const b = box();
-          if (!b) return;
-          b.value = t;
-          b.focus();
-          setTimeout(() => {
-            const now = box();
-            if (!now) return;
-            const v = now.value.trim();
-            if (!v || S.pending) return;
-            stopListen();
-            sendIdea(v);
-          }, 650);
-        },
-        onError: (e) => {
-          const msg = voiceErrorText(e);
-          const b = box();
-          if (b) b.placeholder = msg;
-          toast(msg);
-        },
-        onEnd: () => {
-          const m = document.getElementById("kidMic");
-          if (m) m.classList.remove("is-listening");
-          const b = box();
-          if (b && b.placeholder === "我在听，说完停一下就好") b.placeholder = "说说你会怎么做";
-        }
-      });
-    }
-    if (kidMic) kidMic.addEventListener("click", startKidMic);
+    if (kidMic) kidMic.addEventListener("click", micToggle);
     if (kidSend)
       kidSend.addEventListener("click", () => {
-        const val = kidInput ? kidInput.value.trim() : "";
-        if (!val || S.pending) return;
-        stopListen();
-        sendIdea(val);
+        if (S.pending) return;
+        if (Mic.state === "listening") { micStop(true); return; }
+        const val = (document.getElementById("kidInput") || {}).value || "";
+        if (!val.trim()) {
+          const b = document.getElementById("kidInput");
+          if (b) b.focus();
+          return;
+        }
+        stopSpeak();
+        sendIdea(val.trim());
       });
-    if (kidInput)
+    if (kidInput) {
       kidInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
           const val = kidInput.value.trim();
           if (!val || S.pending) return;
-          stopListen();
+          stopSpeak();
           sendIdea(val);
         }
       });
+      kidInput.addEventListener("input", () => {
+        kidInput.style.height = "auto";
+        kidInput.style.height = Math.min(108, kidInput.scrollHeight) + "px";
+      });
+    }
     root.querySelectorAll("[data-kid]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const kind = btn.dataset.kid;
-        if (kind === "pic") {
-          const img = await pickImage({ max: 900 });
-          if (!img) return;
-          S.kidPic = img;
-          S.asks = (S.asks || 0) + 1;
-          saveWorld();
-          S.artComment = "\u5E03\u8C37\u8001\u5E08\u6B63\u5728\u770B\u4F60\u7684\u753B\u2026";
-          repaint();
-          const said = await reviewArt(img, { world: S.world.name, note: S.kidNote || "" });
-          S.artComment = said || "\u6211\u770B\u6E05\u695A\u4E86\uFF1A\u7EBF\u6761\u548C\u989C\u8272\u90FD\u82B1\u4E86\u5FC3\u601D\u3002\u4E0B\u4E00\u6B65\u8BD5\u8BD5\u8BA9\u753B\u9762\u91CC\u53D1\u751F\u4E00\u4EF6\u5C0F\u4E8B\uFF0C\u6211\u5C31\u80FD\u987A\u7740\u5B83\u5F80\u4E0B\u95EE\u3002";
-          repaint();
-          return;
-        }
-        S.typing = true;
+        if (kind !== "pic") return;
+        const img = await pickImage({ max: 900 });
+        if (!img) return;
+        S.kidPic = img;
+        S.asks = (S.asks || 0) + 1;
+        saveWorld();
+        S.artComment = "尼克正在看你的画…";
         repaint();
-        const box = document.getElementById("kidInput");
-        if (kind === "voice") {
-          startKidMic();
-          if (box) box.focus();
-        } else if (box) box.focus();
+        const said = await reviewArt(img, { world: S.world.name, note: S.kidNote || "" });
+        S.artComment = said || "我看清楚了：线条和颜色都花了心思。下一步试试让画面里发生一件小事，我就能顺着它往下问。";
+        repaint();
       });
     });
   }
@@ -22855,17 +23671,25 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     S.prevScene = null;
     const root = panel2.querySelector(".sheet-body");
     const scroller = root.querySelector(".world-body");
-    if (picked !== null) {
-      if (scroller) requestAnimationFrame(() => {
-        scroller.scrollTop = scroller.scrollHeight;
+    const wantScroll = S.scrollTo || "";
+    S.scrollTo = "";
+    if (scroller && picked !== null) {
+      requestAnimationFrame(() => {
+        const sol = scroller.querySelector(".bubble-result");
+        if (wantScroll === "result" && sol) {
+          /* 刚答完：从讲解第一步看起，而不是停在最后一行 */
+          const top = sol.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - 10;
+          scroller.scrollTop = Math.max(0, top);
+        } else if (wantScroll === "bottom") {
+          scroller.scrollTop = scroller.scrollHeight;
+        }
       });
     }
     const thread = root.querySelector("#talkThread");
     if (thread) {
       requestAnimationFrame(() => {
-        if (scroller) scroller.scrollTop = scroller.scrollHeight;
-        const box = thread.querySelector("textarea");
-        if (box) box.focus({ preventScroll: true });
+        /* 只让对话自己滚到最新一句；外层题目区按上面 wantScroll 走 */
+        thread.scrollTop = thread.scrollHeight;
       });
     }
     root.querySelectorAll("[data-choice]").forEach((btn) => {
@@ -22877,16 +23701,28 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
         const o = c.choices[i];
         const sub = c.subject;
         const floor = floorStep(loadProfile().child.grade);
-        const r = nextStep({ step: S.subLevel[sub], streak: S.streak[sub], ok: o.ok, floor });
-        S.subLevel[sub] = Math.min(QGEN.capStep(loadProfile().child.grade), r.step);
-        S.streak[sub] = r.streak;
-        S.level = r.step;
+        const cap = QGEN.capStep(loadProfile().child.grade);
+        /* 答题信号：对错、用没用提示、想了多久、错在哪一步 */
+        const seconds = S.shownAt ? Math.max(0, (Date.now() - S.shownAt) / 1000) : 0;
+        diffAnswer({
+          sub,
+          ok: o.ok,
+          usedHint: !!S.hintOn,
+          seconds,
+          point: c.point || "",
+          errorType: guessErrorType(o.r, o.ok),
+          floor,
+          cap
+        });
+        const rr = diffPick({ sub, floor, cap });
+        S.lastMove = rr.moved;
         S.clues.push(c.clue);
         S.log.push({ title: c.title, t: o.t, ok: o.ok, sub });
         if (o.ok) S.right = Math.min(GOAL_W, S.right + 1);
         if (S.right >= GOAL_W && !S.prize) S.prize = { at: stamp(), ts: Date.now(), round: S.round };
         S.pendingMove = o.ok;
         S.busy = false;
+        S.scrollTo = "result";
         saveWorld();
         paintChapter();
         /* 孩子看解释的这几秒，正好用来备下一道 */
@@ -22955,6 +23791,7 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
         paintPicker();
       });
     bindKidTools(root);
+    micPaint();
     const toggle = root.querySelector("#clueToggle");
     if (toggle) {
       toggle.addEventListener("click", () => {
@@ -23393,7 +24230,6 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
           ${esc(c.text)}
         </div>
         ${c.ask ? `<div class="ask"><span class="ask-tag">\u8981\u60F3\u4E00\u4E0B</span><p>${esc(c.ask)}</p></div>` : ""}
-        ${kidTools()}
       </div>
 
       <div class="world-actions">
@@ -23504,6 +24340,7 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
     { name: "DeepSeek Pro", base: "https://api.deepseek.com/v1", model: "deepseek-v4-pro" },
     { name: "Router One", base: "https://api.router.one/v1", model: "openai/gpt-6.1-terra" },
     { name: "Router One \u00b7 \u7a33\u9898\u578b", base: "https://api.router.one/v1", model: "openai/gpt-6.2-sol" },
+    { name: "Router One \u00b7 DeepSeek", base: "https://api.router.one/v1", model: "deepseek-v4.1-flash" },
     { name: "\u901A\u4E49\u5343\u95EE", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-max" }
   ];
   var CHANNELS = [
@@ -23518,7 +24355,7 @@ ${aiPrompt(meta, []).split("只输出这一种结构：")[0].split("写法（一
       key: "interest",
       name: "\u5174\u8DA3\u4E16\u754C",
       what: "\u5199\u6545\u4E8B\u4E0E\u9009\u62E9\u5173\u5361",
-      hint: "\u5174\u8DA3\u4E16\u754C\u7684\u9898\u7531\u6A21\u578B\u6309\u5E74\u7EA7\u3001\u6559\u6750\u548C\u96BE\u5EA6\u73B0\u573A\u751F\u6210\uFF0C\u672C\u5730\u4E0D\u5B58\u9898\u5E93\u3002\u5B9E\u6D4B\u5728 Router One \u4E0A\uFF1Aopenai/gpt-6.1-terra \u7EA6 3\u20145 \u79D2\u4E00\u9898\u3001\u683C\u5F0F\u6700\u7A33\uFF1Bopenai/gpt-6.2-sol \u7EA6 11\u201415 \u79D2\u3001\u9898\u9762\u66F4\u7EC6\u3002\u4E0D\u8981\u9009\u5E26\u957F\u601D\u8003\u7684\u6A21\u578B\uFF0C\u4E5F\u4E0D\u8981\u9009\u4F1A\u628A\u601D\u8003\u8FC7\u7A0B\u5199\u8FDB\u6B63\u6587\u7684\u6A21\u578B\uFF1B\u5176\u4F59\u51E0\u9898\u4F1A\u5728\u5B69\u5B50\u7B54\u9898\u65F6\u63D0\u524D\u5907\u597D\u3002\u8FD9\u4E00\u8DEF\u4E5F\u7528\u4E8E\u5B69\u5B50\u70B9\u300C\u8BF4\u60F3\u6CD5 / \u4F20\u5F20\u753B\u300D\u65F6\u7684\u81EA\u7531\u5BF9\u8BDD\u3002",
+      hint: "\u96BE\u5EA6\u6863\u4F4D\u3001\u7B54\u9519\u540E\u600E\u4E48\u8C03\u3001\u6BCF\u9898\u8BB2\u89E3\u6B65\u9AA4\u3001\u53BB\u91CD\uFF0C\u90FD\u5728\u672C\u5730\u5224\u65AD\uFF1B\u6A21\u578B\u53EA\u6309\u5951\u7EA6\u51FA\u9898\uFF0C\u6362\u6A21\u578B\u4E0D\u6539\u96BE\u5EA6\u903B\u8F91\u3002\u5B9E\u6D4B Router One\uFF1Aopenai/gpt-6.1-terra \u7EA6 4\u20135 \u79D2\u4E00\u9898\u30010 \u5931\u8D25\uFF1Bdeepseek-v4.1-flash 5\u201323 \u79D2\u6CE2\u52A8\u3001\u504F\u6162\u4F1A\u8D85\u65F6\u3002\u65E5\u5E38\u5EFA\u8BAE terra\uFF1BDeepSeek \u53EF\u9009\uFF0C\u4F46\u9996\u9898\u4F1A\u7B49\u5F97\u4E45\u3002\u9898\u76EE\u8D28\u91CF\u62BD\u68C0\u7528 openai/gpt-6.2-sol\u3002\u8FD9\u4E00\u8DEF\u4E5F\u7528\u4E8E\u5B69\u5B50\u300C\u8BF4\u60F3\u6CD5 / \u4F20\u5F20\u753B\u300D\u65F6\u7684\u5BF9\u8BDD\u3002",
       ph: "deepseek-flash"
     },
     {
